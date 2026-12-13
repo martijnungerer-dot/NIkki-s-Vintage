@@ -10,6 +10,10 @@ Korte logboekregels, nieuwste bovenaan. Alleen feiten die zijn gecontroleerd; pl
 
 ## Logboek
 
+### 13 december 2026 — plan haakjes-intake goedgekeurd
+- Brief en referentiedemo voor de nieuwe invoerkant staan nu in [docs/haakjes-intake/](haakjes-intake/haakjes-intake-brief.md); Martijns besluiten en de afwijkingen van de brief staan in sectie 11 daarvan. Nog niets gebouwd; volgende stap is het scherm met haakjes zonder AI.
+- Afspraken voor de invoerkant toegevoegd aan `CLAUDE.md` (PR #75, gemerged).
+
 ### 27 november 2026 — dagelijkse controle
 - Acht nieuwe opmerkingen van Nikki (records 38–45); geen mail. Alles voorgelegd aan Martijn of lag er al; niets gerepareerd. Zie [FEEDBACK-OPVOLGING.md](FEEDBACK-OPVOLGING.md).
 - Gecontroleerd: live website laadt zonder JavaScript-fouten op 390 px en `views.js` is gelijk aan `main`; CI op `main` groen; logboek Edge Functions zonder fouten.

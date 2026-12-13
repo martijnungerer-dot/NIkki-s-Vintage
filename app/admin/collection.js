@@ -32,11 +32,13 @@ export function createCollection({api,$,state,show,say,shopStatus,action,control
   }
   let thumbs=new Map();
   const intake=()=>$('intake').contentWindow.NikkiIntake;
+  // The haakjes-intake keeps its own unfinished pieces (docs/haakjes-intake/); they get the same red card.
+  const haakjes=()=>$('haakjes').contentWindow.NikkiHaakjes;
   // Unfinished new pieces (concepten) from this device: a red card each, before the saved pieces.
   let concepts=[],conceptUrls=[];
   async function loadConcepts(){
     let list=[];
-    if(state.staff){try{list=await intake().concepts();}catch{list=[];}}
+    if(state.staff){try{list=await intake().concepts();}catch{list=[];}try{list=list.concat(await haakjes().concepts());}catch{}}
     conceptUrls.forEach(u=>URL.revokeObjectURL(u));conceptUrls=[];
     concepts=list.map(c=>{const src=c.photo?URL.createObjectURL(c.photo):null;if(src)conceptUrls.push(src);return {...c,src};});
   }
@@ -48,7 +50,7 @@ export function createCollection({api,$,state,show,say,shopStatus,action,control
     const photo=el('span','piece-photo');
     if(c.src){const img=el('img');img.alt='';img.width=400;img.height=500;img.src=c.src;photo.append(img);}
     open.append(photo,el('span','piece-title',title),el('span','piece-price',c.priceMinor?euro(c.priceMinor):'Nog geen prijs'));
-    open.addEventListener('click',()=>action(async()=>{await intake().openConcept(c.id);show('intake');say('Verder met je concept.');}));
+    open.addEventListener('click',()=>action(async()=>{if(c.haakjes){await haakjes().openConcept(c.id);show('haakjes');}else{await intake().openConcept(c.id);show('intake');}say('Verder met je concept.');}));
     // Red frame plus the number of steps still needed (Martijn, 22 Nov 2026); never text on the photo.
     const foot=el('div','piece-foot');foot.append(el('span','piece-status',left));
     item.append(open,foot);return item;
@@ -213,5 +215,11 @@ export function createCollection({api,$,state,show,say,shopStatus,action,control
   }
   // Nieuw stuk always starts empty; whatever was open stays on this device as a concept.
   $('new').addEventListener('click',()=>{try{intake().newPiece();}catch{}},{capture:true});
-  return {refresh,hydrate,startRenewal,draftCount:async()=>{try{return await intake().draftCount();}catch{return 0;}}};
+  $('new-haakjes').addEventListener('click',()=>{try{haakjes().newPiece();}catch{}},{capture:true});
+  return {refresh,hydrate,startRenewal,draftCount:async()=>{
+    let count=0;
+    try{count+=await intake().draftCount();}catch{}
+    try{count+=await haakjes().draftCount();}catch{}
+    return count;
+  }};
 }

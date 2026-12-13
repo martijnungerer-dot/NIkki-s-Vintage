@@ -20,6 +20,16 @@ let intake=await read('app/intake/intake.html');
 intake=part(intake,'/*INTAKE_STYLE*/',await read('app/intake/style.css'));
 intake=part(intake,'/*INTAKE_SCRIPT*/',(await Promise.all(['steps','drafts','main'].map(f=>read('app/intake/'+f+'.js')))).join('\n'));
 if(/<\/script/i.test(intake.slice(intake.indexOf('<script>')+8,intake.lastIndexOf('</script>'))))throw Error('[build] app/intake: a script may not contain a closing script tag');
+// Haakjes-intake (docs/haakjes-intake/): a separate screen next to Nieuw stuk. It reuses the lists and the
+// product contract of Nieuw stuk (steps.js), so there is one contract.
+const mark=(text,marker,replacement,file)=>{
+  if(text.split(marker).length!==2)throw Error('[build] '+file+': expected one '+marker);
+  return text.replace(marker,()=>replacement);
+};
+let haakjes=await read('app/haakjes/haakjes.html');
+haakjes=mark(haakjes,'/*HAAKJES_STYLE*/',await read('app/haakjes/style.css'),'app/haakjes/haakjes.html');
+haakjes=mark(haakjes,'/*HAAKJES_SCRIPT*/',(await Promise.all(['intake/steps','haakjes/layout','haakjes/fields','haakjes/hooks','haakjes/drafts','haakjes/main'].map(f=>read('app/'+f+'.js')))).join('\n'),'app/haakjes/haakjes.html');
+if(/<\/script/i.test(haakjes.slice(haakjes.indexOf('<script>')+8,haakjes.lastIndexOf('</script>'))))throw Error('[build] app/haakjes: a script may not contain a closing script tag');
 // The chosen design supplies the actual markup and CSS, not a second approximation.
 let shop=await read('concept/ontdekken-optie-b.html');
 const scripts=shop.match(/<script>[\s\S]*?<\/script>/g);
@@ -61,5 +71,5 @@ for(const file of await readdir(new URL('app/admin/',root))) {
 // Temporary review mode (app/review-kit/README.md); remove with the folder when the app is finished.
 await mkdir(new URL('dist/cloud/review-kit/',root),{recursive:true});
 await copyFile(new URL('app/review-kit/review-kit.js',root),new URL('dist/cloud/review-kit/review-kit.js',root));
-await writeFile(new URL('dist/cloud/views.js',root),'export const shopSource='+JSON.stringify(shop)+';\nexport const intakeSource='+JSON.stringify(intake)+';\n');
+await writeFile(new URL('dist/cloud/views.js',root),'export const shopSource='+JSON.stringify(shop)+';\nexport const intakeSource='+JSON.stringify(intake)+';\nexport const haakjesSource='+JSON.stringify(haakjes)+';\n');
 console.log('Built dist/cloud. No credentials or live connections needed.');

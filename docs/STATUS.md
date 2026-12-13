@@ -10,6 +10,11 @@ Korte logboekregels, nieuwste bovenaan. Alleen feiten die zijn gecontroleerd; pl
 
 ## Logboek
 
+### 13 december 2026 — haakjes-intake gebouwd (niet uitgerold)
+- Nieuw invoerscherm **Haakjes** (knop naast de titel in Jouw collectie), naast Nieuw stuk: zie [haakjes-intake/README.md](haakjes-intake/README.md) voor wat het doet, de regels en schermafbeeldingen op 390, 320 en 1000 px. Het oude Nieuw stuk en de winkel zijn niet veranderd.
+- Server: functies `regisseur` en `haakje`, één adapter voor Gemini en Claude, en de migratie `20261213090000_garment_hooks.sql` (haakjes, gesprekken, correcties, alleen voor beheerders, opslaan in één transactie).
+- Gecontroleerd: `npm run build`, `npm test`, `npm run test:browser`, `npm run check`, met nagebootste diensten. **Niet uitgerold naar Supabase; echte Gemini en Claude niet getest.** Zolang de migratie en functies niet live staan, meldt het nieuwe scherm dat meekijken niet is ingesteld en dat opslaan nog niet kan; het concept blijft op het toestel. Uitrollen: [LIVEGANG.md](LIVEGANG.md#haakjes-intake-uitrollen).
+
 ### 13 december 2026 — plan haakjes-intake goedgekeurd
 - Brief en referentiedemo voor de nieuwe invoerkant staan nu in [docs/haakjes-intake/](haakjes-intake/haakjes-intake-brief.md); Martijns besluiten en de afwijkingen van de brief staan in sectie 11 daarvan. Nog niets gebouwd; volgende stap is het scherm met haakjes zonder AI.
 - Afspraken voor de invoerkant toegevoegd aan `CLAUDE.md` (PR #75, gemerged).

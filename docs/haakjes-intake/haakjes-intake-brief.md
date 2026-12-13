@@ -127,3 +127,8 @@ Vastgelegd bij het goedgekeurde plan. Bij verschil met de secties hierboven geld
 3. Gesprek per haakje en "Nog nodig".
 4. Opslaan met haakjes (migratie en RPC, alleen staff).
 5. Later: verslepen, meerdere specialisten, testset en modelvergelijking, leren van voorbeelden, uitfaseren van het oude Nieuw stuk.
+
+**Stand 13 december 2026:** stap 1 tot en met 4 zijn gebouwd en getest met nagebootste diensten, nog niet uitgerold. Wat er staat en wat nog niet: [README.md](README.md). Bij het bouwen vastgelegd:
+- De bontsoort blijft van Nikki (bestaande projectregel): de regisseur stelt hem voor, Nikki kiest.
+- De regisseur start opnieuw als er foto's bijkomen, niet als er een foto wordt weggehaald.
+- Een opgeslagen stuk opnieuw openen met zijn haakjes hoort bij stap 5.

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nieuw stuk met haakjes</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap">
+<style>
+/*HAAKJES_STYLE*/
+</style>
+</head>
+<body>
+<div class="app" id="app" data-state="leeg" data-mode="punten">
+  <header class="top">
+    <h1 class="name" id="name">Nieuw stuk</h1>
+    <button type="button" class="ic" id="discard" aria-label="Dit concept weggooien" title="Weggooien" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button>
+    <button type="button" class="save" id="save" hidden>Opslaan</button>
+  </header>
+  <!-- Leeg: één knop. De haakjes komen vanzelf zodra er foto's zijn. -->
+  <section class="empty" id="empty">
+    <button type="button" class="pick" id="pick"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Foto’s kiezen</span></button>
+    <p class="hint">Kies de foto’s van één stuk. De haakjes komen vanzelf.</p>
+    <p class="error" id="empty-error" role="alert"></p>
+  </section>
+  <section class="work" id="work" hidden>
+    <!-- Het podium: de foto groot, met de haakjes als punten. Een tik op de foto zet een nieuw haakje. -->
+    <div class="stage" id="stage">
+      <img id="photo" alt="">
+      <svg id="lines" aria-hidden="true"></svg>
+      <div id="dots"></div>
+      <div id="labels"></div>
+    </div>
+    <div class="thumbs" id="thumbs" role="group" aria-label="Foto’s van dit stuk"></div>
+    <p class="note" id="note" role="status"></p>
+    <!-- Eén vaste plek onder de foto: de haakjes van deze foto, of het haakje of veld dat open staat. -->
+    <div class="bar" id="bar"></div>
+    <div class="pills" id="pills" role="group" aria-label="Gegevens van dit stuk"></div>
+  </section>
+  <input type="file" id="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
+</div>
+<script>
+/*HAAKJES_SCRIPT*/
+</script>
+</body>
+</html>

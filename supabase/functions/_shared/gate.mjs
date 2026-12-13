@@ -1,0 +1,52 @@
+// Shared entrance for staff-only Edge Functions (regisseur, haakje): origin, CORS, login, staff and
+// the daily limit are checked here, before any paid model call. Same order as analyse and begrijp.
+export async function readJson(req,maxBytes){
+  if(Number(req.headers.get('content-length'))>maxBytes)throw Error('BODY_SIZE');
+  const reader=req.body?.getReader();if(!reader)throw Error('BAD_INPUT');let size=0;const chunks=[];
+  for(;;){const {value,done}=await reader.read();if(done)break;size+=value.byteLength;if(size>maxBytes){await reader.cancel();throw Error('BODY_SIZE');}chunks.push(value);}
+  const bytes=new Uint8Array(size);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.length;}
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+// A photo as base64 with a MIME type that matches its first bytes; never trust the client's label.
+export function validImage(i,maxLength=2796204){
+  if(!i||!['image/jpeg','image/png','image/webp'].includes(i.mimeType)||typeof i.data!=='string'||!i.data.length||i.data.length>maxLength||(i.data.length%4!==0)||!/^([A-Za-z0-9+/]*={0,2})$/.test(i.data))return false;
+  let head;try{head=atob(i.data.slice(0,32));}catch{return false;}
+  return i.mimeType==='image/jpeg'?head.startsWith('\xff\xd8\xff'):i.mimeType==='image/png'?head.startsWith('\x89PNG\r\n\x1a\n'):head.startsWith('RIFF')&&head.slice(8,12)==='WEBP';
+}
+export const clean=(v,max=40)=>typeof v==='string'?v.replace(/[\u0000-\u001f<>{}]/g,' ').replace(/\s+/g,' ').trim().slice(0,max):'';
+// Returns {response} when the request stops here, otherwise {reply, body, user, consume}.
+// consume(rpc) uses the daily limit; call it only after the input has been validated.
+export async function enter(req,{env,fetcher,maxBytes}){
+  const origin=req.headers.get('origin');
+  const allowed=(env('ALLOWED_ORIGINS')||'').split(',').map(s=>s.trim()).filter(Boolean);
+  const headers={'Content-Type':'application/json','Cache-Control':'no-store','Vary':'Origin'};
+  if(!origin||!allowed.includes(origin))return {response:new Response('{"error":"ORIGIN_DENIED"}',{status:403,headers})};
+  headers['Access-Control-Allow-Origin']=origin;headers['Access-Control-Allow-Headers']='authorization,apikey,content-type';headers['Access-Control-Allow-Methods']='POST,OPTIONS';
+  const reply=(status,data)=>new Response(JSON.stringify(data),{status,headers});
+  if(req.method==='OPTIONS')return {response:new Response(null,{status:204,headers})};
+  if(req.method!=='POST')return {response:reply(405,{error:'METHOD'})};
+  let key;try{key=JSON.parse(env('SUPABASE_SECRET_KEYS')||'{}').default;}catch{}
+  key ||= env('SUPABASE_SERVICE_ROLE_KEY');
+  const url=env('SUPABASE_URL');
+  if(!url||!key)return {response:reply(503,{error:'NOT_CONFIGURED'})};
+  const authorization=req.headers.get('authorization');
+  if(!authorization?.startsWith('Bearer '))return {response:reply(401,{error:'LOGIN_REQUIRED'})};
+  const call=(u,opts={},ms=10000)=>fetcher(u,{...opts,signal:AbortSignal.timeout(ms)});
+  try{
+    const auth=await call(url+'/auth/v1/user',{headers:{apikey:key,Authorization:authorization}});
+    if(!auth.ok)return {response:reply(401,{error:'LOGIN_REQUIRED'})};
+    const user=await auth.json();if(!/^[a-f0-9-]{36}$/.test(user.id))return {response:reply(401,{error:'LOGIN_REQUIRED'})};
+    const serverHeaders={apikey:key,...(key.startsWith('eyJ')?{Authorization:'Bearer '+key}:{}),'Content-Type':'application/json'};
+    const staff=await call(url+'/rest/v1/staff?select=user_id&user_id=eq.'+user.id,{headers:serverHeaders});
+    if(!staff.ok)return {response:reply(503,{error:'AUTH_CHECK_FAILED'})};
+    if(!(await staff.json()).length)return {response:reply(403,{error:'STAFF_REQUIRED'})};
+    let body;try{body=await readJson(req,maxBytes);}catch{return {response:reply(400,{error:'BAD_INPUT'})};}
+    const consume=async rpc=>{
+      const quota=await call(url+'/rest/v1/rpc/'+rpc,{method:'POST',headers:serverHeaders,body:JSON.stringify({p_user:user.id})});
+      if(quota.ok)return null;
+      const q=await quota.json().catch(()=>({}));
+      return reply(q.message?.includes('RATE_LIMIT')?429:503,{error:q.message?.includes('RATE_LIMIT')?'RATE_LIMIT':'QUOTA_UNAVAILABLE'});
+    };
+    return {reply,body,user,consume};
+  }catch{return {response:reply(502,{error:'AUTH_CHECK_FAILED'})};}
+}

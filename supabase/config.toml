@@ -19,3 +19,14 @@ verify_jwt = false
 # Public search without login. The handler enforces ALLOWED_ORIGINS, an 8 kB body ceiling,
 # and consume_zoek's daily anonymous/global limits before Gemini; it reads only public catalog fields.
 verify_jwt = false
+
+
+[functions.regisseur]
+# Haakjes-intake (staff only): places hooks and proposes fields from the photos. The handler checks
+# login, staff and a daily limit (consume_regisseur) before any paid call, like analyse.
+verify_jwt = false
+
+[functions.haakje]
+# Haakjes-intake (staff only): a conversation about one hook or one missing field. The handler checks
+# login, staff and a daily limit (consume_haakje) before any paid call.
+verify_jwt = false

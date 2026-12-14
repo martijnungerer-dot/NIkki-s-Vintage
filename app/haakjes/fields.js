@@ -63,7 +63,12 @@
     var def = BY[key], raw = String(text === undefined || text === null ? '' : text).trim().replace(/\s+/g, ' ');
     if (!def || !raw) return undefined;
     if (def.soort === 'euro') { var p = number(raw); return p > 0 && p <= 1000000 ? Math.round(p * 100) / 100 : undefined; }
-    if (def.soort === 'cm') { var c = number(raw); return c >= 10 && c <= 250 ? Math.round(c * 10) / 10 : undefined; }
+    if (def.soort === 'cm') {
+      // Inches mogen ook ("21 inch", 21"): omgerekend naar cm, op één decimaal.
+      var inch = /^(\d{1,3}(?:[.,]\d{1,2})?)\s*(?:inch(?:es)?|in|"|”|'')\.?$/i.exec(raw);
+      var c = inch ? Number(inch[1].replace(',', '.')) * 2.54 : number(raw);
+      return c >= 10 && c <= 250 ? Math.round(c * 10) / 10 : undefined;
+    }
     if (def.soort === 'tekst') return raw.slice(0, 200);
     if (def.soort === 'lang') return String(text).trim().slice(0, 4000);
     var list = options(key, learned), found = list.filter(function (o) { return o.toLowerCase() === raw.toLowerCase(); })[0];
@@ -103,6 +108,16 @@
     });
     return out;
   }
+  // Marge, zekerheid en bron per maat uit een gesprek, met de veldsleutels van dit scherm (borst → chest).
+  function fromTalkMaten(maten) {
+    var out = {}, m = maten || {};
+    Object.keys(CM).forEach(function (k) {
+      var r = m[k]; if (!r || typeof r !== 'object') return;
+      out[CM[k]] = { marge: typeof r.marge === 'number' && r.marge >= 0 && r.marge <= 30 ? r.marge : null,
+        zekerheid: ['laag', 'middel', 'hoog'].indexOf(r.zekerheid) >= 0 ? r.zekerheid : null, bron: r.bron === 'schatting' ? 'schatting' : 'nikki' };
+    });
+    return out;
+  }
   // De antwoorden in de vorm van Nieuw stuk, voor GSFIntake.product.
   function answers(fields) {
     var A = {}; DEFS.forEach(function (d) { if (has(fields[d.key])) A[d.key] = fields[d.key]; });
@@ -113,5 +128,5 @@
   // Het onderwerp voor de serverfunctie: de maten heten daar borst, schouder, mouw en ruglengte.
   function topic(key) { var name = key; Object.keys(CM).forEach(function (k) { if (CM[k] === key) name = k; }); return name; }
   root.GSFHaakjes = root.GSFHaakjes || {};
-  root.GSFHaakjes.fields = { DEFS: DEFS, BY: BY, has: has, active: active, options: options, title: title, missing: missing, parse: parse, show: show, fromRegisseur: fromRegisseur, fromTalk: fromTalk, answers: answers, topic: topic, MELDINGEN: MELDINGEN };
+  root.GSFHaakjes.fields = { DEFS: DEFS, BY: BY, has: has, active: active, options: options, title: title, missing: missing, parse: parse, show: show, fromRegisseur: fromRegisseur, fromTalk: fromTalk, fromTalkMaten: fromTalkMaten, answers: answers, topic: topic, MELDINGEN: MELDINGEN };
 })(typeof window !== 'undefined' ? window : globalThis);

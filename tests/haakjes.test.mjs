@@ -162,3 +162,16 @@ test('a possibly protected or banned species gives a fixed warning that blocks n
   H.merge(d,{...answer,soortmelding:'onzin'},['p1','p2']);assert.equal(d.melding,null);
   assert.equal(H.aiRecord(d,4000).soortmelding,undefined);
 });
+
+test('measurements in any unit, with margin and certainty kept for staff only (AI-SAMENWERKING, 14 December 2026)',()=>{
+  assert.equal(F.parse('chest','21 inch'),53.3);assert.equal(F.parse('chest','21"'),53.3);assert.equal(F.parse('length','38,5 in'),97.8);
+  assert.equal(F.parse('chest','54 cm'),54);assert.equal(F.parse('chest','2 inch'),undefined,'5 cm is not a coat measurement');
+  assert.deepEqual(F.fromTalkMaten({borst:{marge:2,zekerheid:'middel',bron:'schatting'},mouw:{marge:99,zekerheid:'heel',bron:'?'},onbekend:{}}),
+    {chest:{marge:2,zekerheid:'middel',bron:'schatting'},sleeve:{marge:null,zekerheid:null,bron:'nikki'}});
+  const d=start();
+  H.setField(d,'chest',54,'ai');H.measure(d,'chest',{marge:2,zekerheid:'middel',bron:'schatting'});
+  assert.equal(d.origins.chest,'ai');assert.deepEqual(H.aiRecord(d,1).maten,{chest:{marge:2,zekerheid:'middel',bron:'schatting'}});
+  H.measure(d,'prijs',{marge:1});assert.equal(d.maten.prijs,undefined,'only measurements have a margin');
+  H.setField(d,'chest',55,'mens');
+  assert.equal(d.maten.chest,undefined,'Nikki\'s own number has no margin from the AI');assert.equal(H.aiRecord(d,1),null);
+});

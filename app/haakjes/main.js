@@ -168,9 +168,7 @@
       H.say(list, 'ai', answer.antwoord, answer.model);
       var got = F.fromTalk(answer.velden), sizes = F.fromTalkMaten(answer.maten), set = [];
       Object.keys(got).forEach(function (k) {
-        // Een maat die de AI zelf schatte, blijft van de AI (met marge); wat Nikki zei of bevestigde is van haar.
-        var guess = sizes[k] && sizes[k].bron === 'schatting';
-        H.setField(d, k, got[k], guess ? 'ai' : 'mens'); H.measure(d, k, sizes[k]);
+        if (!H.talkField(d, k, got[k], sizes[k])) return;
         set.push(F.BY[k].label + ' ' + F.show(k, got[k]) + (sizes[k] && sizes[k].marge ? ' ±' + String(sizes[k].marge).replace('.', ',') : ''));
       });
       if (hook) { if (answer.bevinding) H.finding(d, ref, answer.bevinding); if (answer.waarde) H.edit(d, ref, { waarde: answer.waarde }); }

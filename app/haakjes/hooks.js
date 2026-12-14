@@ -138,6 +138,14 @@
   }
   // Wat er bij opslaan mee gaat als AI-verslag (alleen beheer): het voorstel van de regisseur, en een
   // getoonde soortmelding met wanneer Nikki hem zag, wegtikte en toch opsloeg.
+  // Een gegeven uit een gesprek. Een maat die de AI zelf schatte, blijft van de AI (met marge) en overschrijft
+  // nooit wat Nikki zelf invulde; wat Nikki zei of bevestigde is van haar. Geeft true als het veld is gezet.
+  function talkField(d, key, value, size) {
+    var guess = !!(size && size.bron === 'schatting');
+    if (guess && d.origins[key] === 'mens') return false;
+    setField(d, key, value, guess ? 'ai' : 'mens'); measure(d, key, size);
+    return true;
+  }
   // Marge, zekerheid en bron van een maat (alleen beheer). Na setField, want Nikki's eigen getal wist ze.
   function measure(d, key, info) {
     if (!F.BY[key] || F.BY[key].soort !== 'cm' || !info) return;
@@ -196,5 +204,5 @@
     return { hooks: hooks, messages: messages.slice(-500), corrections: corrections.slice(-500), origins: origins };
   }
   root.GSFHaakjes.hooks = { CATEGORIES: CATEGORIES, MAX_HOOKS: MAX_HOOKS, uuid: uuid, draft: draft, find: find, onPhoto: onPhoto, add: add, edit: edit, touch: touch, remove: remove, tidy: tidy, say: say, recent: recent,
-    finding: finding, setField: setField, merge: merge, mainPhoto: mainPhoto, removePhoto: removePhoto, payload: payload, aiRecord: aiRecord, measure: measure };
+    finding: finding, setField: setField, merge: merge, mainPhoto: mainPhoto, removePhoto: removePhoto, payload: payload, aiRecord: aiRecord, measure: measure, talkField: talkField };
 })(typeof window !== 'undefined' ? window : globalThis);

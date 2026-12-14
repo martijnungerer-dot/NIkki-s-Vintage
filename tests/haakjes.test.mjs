@@ -182,5 +182,9 @@ test('measurements in any unit, with margin and certainty kept for staff only (A
   H.merge(d,{velden:{kleur:{waarde:'Zwart'}}},[]);
   assert.equal(d.fields.chest,54,'a new look by the regisseur keeps the specialist\'s estimate');assert.equal(d.maten.chest.marge,2);
   H.setField(d,'chest',55,'mens');
-  assert.equal(d.maten.chest,undefined,'Nikki\'s own number has no margin from the AI');assert.equal(H.aiRecord(d,1).maten,undefined);
+  assert.equal(H.talkField(d,'chest',52,{marge:2,zekerheid:'laag',bron:'schatting'}),false);
+  assert.equal(d.fields.chest,55,'an AI estimate never overwrites Nikki\'s own measurement');assert.equal(d.origins.chest,'mens');
+  assert.equal(H.talkField(d,'length',90,{marge:3,zekerheid:'middel',bron:'schatting'}),true);assert.equal(d.origins.length,'ai');
+  assert.equal(H.talkField(d,'length',92,{marge:null,zekerheid:null,bron:'nikki'}),true);assert.equal(d.origins.length,'mens');
+  assert.equal(d.maten.chest,undefined,'Nikki\'s own number has no margin from the AI');assert.equal(H.aiRecord(d,1).maten.chest,undefined);
 });

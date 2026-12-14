@@ -5,7 +5,7 @@
 // Alleen voor beheer, met een eigen daglimiet (consume_haakje).
 import {enter,validImage,clean} from '../_shared/gate.mjs';
 import {createModels,providerOf} from '../_shared/model.mjs';
-import {partOf,specialistFor,specialistModel} from '../_shared/specialisten.mjs';
+import {partOf,specialistFor,specialistModel,SPECIALISTEN} from '../_shared/specialisten.mjs';
 export const MAX_MESSAGES=24, MAX_TEXT=600;
 const MAX_BODY=1024*1024+256*1024, MAX_CROP=1048576;
 export const CATEGORIES=['materiaal','hardware','schade','label','constructie','overig'];
@@ -111,8 +111,9 @@ export function normalizeResult(raw,subject){
 // De opdracht voor dit gesprek: de gezamenlijke basis, plus de vakkennis van de specialist voor dit onderdeel.
 export function systemFor(subject){
   if(subject.soort!=='haakje')return PROMPT;
-  const s=specialistFor(subject.onderdeel);
-  return PROMPT+'\nJe bent nu de specialist voor dit onderdeel: '+subject.onderdeel+'. '+s.kennis+'\nWat een foto wel en niet laat zien: '+s.foto+'\nWat helpt als het onzeker is: '+s.helpt;
+  // Alleen vaste tekst van de server: de vrije naam van het onderdeel blijft data in het pakket (Codex review #84).
+  const own=Object.hasOwn(SPECIALISTEN,subject.onderdeel),s=specialistFor(subject.onderdeel);
+  return PROMPT+'\nJe bent nu de specialist voor '+(own?'dit onderdeel: '+subject.onderdeel:'het onderdeel in de gegevens')+'. '+s.kennis+'\nWat een foto wel en niet laat zien: '+s.foto+'\nWat helpt als het onzeker is: '+s.helpt;
 }
 export function buildMessages({subject,piece,lists,crop,messages}){
   const data={onderwerp:subject,stuk:piece,...(lists?{keuzelijsten:lists}:{})};
@@ -140,10 +141,11 @@ export function createHandler({env,fetcher,Anthropic=null,log=message=>console.w
     if(gate.response)return gate.response;
     const {reply,body,consume}=gate;
     const pick=part=>[specialistModel(env,part),spare].filter((m,i,a)=>m&&a.indexOf(m)===i&&models.configured(m));
-    if(!pick('').length)return reply(503,{error:'NOT_CONFIGURED'});
     const subject=cleanSubject(body?.onderwerp),messages=cleanMessages(body?.berichten??[]);
+    // The models for this part: an own setting per part counts too (Codex review #84).
+    const names=pick(subject?.onderdeel||'');
+    if(!names.length)return reply(503,{error:'NOT_CONFIGURED'});
     if(!subject||!messages)return reply(400,{error:'BAD_INPUT'});
-    const names=pick(subject.onderdeel);
     const crop=body.uitsnede==null?null:body.uitsnede;
     if(crop&&!validImage(crop,MAX_CROP))return reply(400,{error:'BAD_IMAGES'});
     const limited=await consume('consume_haakje');if(limited)return limited;

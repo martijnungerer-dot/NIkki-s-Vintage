@@ -11,10 +11,10 @@ Korte logboekregels, nieuwste bovenaan. Alleen gecontroleerde feiten; plannen st
 
 ## Logboek
 
-### 15 december 2026 — specialisten per onderdeel (PR, nog niet uitgerold)
+### 14 december 2026 — specialisten per onderdeel (PR #84, uitgerold)
 - Elk haakje krijgt een open onderdeel (knopen, ritsen, voering, …), bewaard in `garment_hooks.part` (migratie `20261215090000_hook_parts.sql`, alleen toevoegend). Acht kernonderdelen hebben een eigen specialist met vakkennis; elk antwoord legt ook kort uit waaraan je iets herkent. Specialisten draaien standaard op het model van de regisseur.
 - Het feedbackpotlood op Haakjes staat linksboven in de foto, zoals in de winkel; rechtsonder bedekte het de knoppen van de gegevens.
-- Gecontroleerd: `npm test`, browsertests, `npm run check`. Live nog niet.
+- Uitgerold op 14 december 2026: migratie `hook_parts` via `scripts/apply-migration.mjs`, functies `regisseur` en `haakje`. Gecontroleerd: kolom `part` bestaat, beide functies antwoorden `LOGIN_REQUIRED` zonder inlog. Nog niet getest met een echte inlog en foto's.
 
 ### 14 december 2026 — haakjes-intake uitgerold
 - Op verzoek van Martijn vanuit de agentomgeving uitgerold met de Supabase-beheersleutel van deze omgeving. Migratie `garment_hooks` via de migratie-API (de gewone SQL-route is alleen-lezen); de drie tabellen bestaan. Functies `regisseur` en `haakje` uitgerold; zonder geldige inlog antwoorden ze `LOGIN_REQUIRED`, net als `analyse`.

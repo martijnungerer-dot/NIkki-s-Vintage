@@ -156,3 +156,25 @@ npx supabase migration repair --status applied 20261122090000
 Daarna laat `npx supabase migration list --linked` beide kanten gelijk zien.
 
 Terugdraaien: de vorige versie van `analyse` opnieuw uitrollen kan altijd. De migratie is uitbreidend (ruimere grenzen, optioneel veld) en hoeft niet terug.
+
+## Haakjes-intake uitrollen
+
+Voor het scherm **Haakjes** ([haakjes-intake/README.md](haakjes-intake/README.md)). **Niet vanuit de agentomgeving uitgerold; live niet getest.** Het scherm staat na merge meteen live voor beheerders, maar werkt pas na stap 1 tot en met 3. Tot die tijd meldt het dat meekijken niet is ingesteld en dat opslaan nog niet kan; Nieuw stuk blijft gewoon werken. De veiligste volgorde is daarom: eerst stap 1 tot en met 3, dan mergen.
+
+1. **Database:** `npx supabase migration list --linked` en daarna `npx supabase db push --remote`. Voegt alleen `20261213090000_garment_hooks.sql` toe: drie nieuwe tabellen (alleen beheerders), de kolom `garment_private.field_origins`, de opslagfunctie `save_garment_with_hooks` en twee daglimieten. Bestaande stukken en functies veranderen niet. (Zie hierboven voor de eerdere afwijking in de migratiegeschiedenis.)
+2. **Functies:** `npx supabase functions deploy regisseur` en `npx supabase functions deploy haakje`. Beide controleren zelf login en beheerrechten (`verify_jwt = false` in `supabase/config.toml`, zoals `analyse`).
+3. **Secrets** (Supabase → Edge Functions → Secrets; nooit in de browser of Git):
+
+   | Secret | Waarde | Zonder |
+   | --- | --- | --- |
+   | `ANTHROPIC_API_KEY` | sleutel uit de Claude Console, met een maandlimiet | gesprekken lopen via Gemini |
+   | `HAAKJE_MODEL` | `claude-sonnet-5-5` | `GEMINI_MODEL` |
+   | `HAAKJE_FALLBACK_MODEL` | optioneel, bijvoorbeeld het Gemini-model | `GEMINI_MODEL` |
+   | `REGISSEUR_MODEL` | optioneel; een Gemini- of Claude-model | `ANALYSE_MODEL`, anders `GEMINI_MODEL` |
+   | `REGISSEUR_FALLBACK_MODEL` | optioneel | `ANALYSE_FALLBACK_MODEL` |
+
+   Een modelnaam die met `gemini-` begint gaat naar Google, met `claude-` naar Anthropic. Wisselen is alleen de secret aanpassen.
+4. **Controleren:** log in, open Jouw collectie → Haakjes, kies twee foto's. Verwacht: "Ik kijk mee…", daarna punten en ingevulde gegevens. Open een punt, stuur een zin, vul wat nog nodig is en sla op. Kijk in Supabase → Edge Functions → Logs bij `regisseur` en `haakje` (`… retry:` betekent reservemodel gebruikt, `… failed:` dat alles mislukte) en in de tabel `garment_hooks` of de haakjes er staan.
+5. **Kosten:** de regisseur start bij elke keer dat er foto's bijkomen (limiet 100 per beheerder per dag), een gesprek per verstuurd bericht (limiet 300). Kijk de eerste week in Google AI Studio en de Claude Console wat het werkelijk kost.
+
+Terugdraaien: de knop Haakjes weghalen is een kleine PR; de functies kunnen blijven staan (ze doen niets zonder aanroep). De migratie is uitbreidend en hoeft niet terug.

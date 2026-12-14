@@ -26,6 +26,7 @@ export class Api {
     if (!response.ok) {
       const error = Error(response.status === 409 || data?.message?.includes('VERSION_CONFLICT') ? 'Dit stuk is elders gewijzigd. Vernieuw de collectie en open het opnieuw.' :
         data?.message?.includes('INVALID_PRODUCT') ? 'Dit stuk is niet opgeslagen. Controleer naam, materiaal, model, kleur, lengte, prijs, borstbreedte, ruglengte, de bontsoort bij bont en één hoofdfoto.' :
+        data?.message?.includes('INVALID_HOOKS') ? 'Dit stuk is niet opgeslagen: een haakje klopt niet. Je invoer blijft staan; vraag Martijn om hulp.' :
         data?.message?.includes('PHOTO_NOT_UPLOADED') ? 'Een foto is nog niet goed geüpload. Sla opnieuw op; je invoer blijft staan.' :
         response.status === 401 ? 'Log opnieuw in om verder te gaan.' :
         response.status === 429 ? 'De analyselimiet is bereikt. Vul zelf in of probeer morgen opnieuw.' :
@@ -111,8 +112,12 @@ export class Api {
   }
   async upload(id, image) {
     if(image.path && new RegExp('^'+id+'/[a-f0-9]{64}\\.(jpg|png|webp)$').test(image.path)) return {path:image.path,role:image.role,main:image.main};
-    const blob = await (await this.fetch(image.src)).blob();
-    const bytes = await blob.arrayBuffer();
+    // The haakjes-intake hands over the prepared file itself; Nieuw stuk a data link.
+    // That file comes from another frame: it is recognised by what it can do, and copied into a Blob
+    // of this page so that the request sends its bytes (instanceof Blob is false across frames).
+    const source = image.file && typeof image.file.arrayBuffer === 'function' ? image.file : await (await this.fetch(image.src)).blob();
+    const bytes = await source.arrayBuffer();
+    const blob = new Blob([bytes], {type: source.type});
     if(bytes.byteLength > 2*1024*1024) throw Error('Deze foto is te groot na verkleinen. Kies een andere foto.');
     const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(x=>x.toString(16).padStart(2,'0')).join('');
     const ext = {'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[blob.type];
@@ -125,7 +130,9 @@ export class Api {
   // Public photos go into the catalogue; photos "Alleen voor controle" (internal) only into the
   // staff-only table garment_private, so visitors can never see them. The latest Gemini proposal
   // is stored next to them for later comparison (never in the browser of a visitor).
-  async save(product, version, {ai = null, onProgress = () => {}} = {}) {
+  // Uploads the photos and builds what the save functions need: the public data, the internal photos
+  // and, per photo in the order given, the stored path.
+  async prepare(product, onProgress = () => {}) {
     // Upload up to three photos at a time (much faster on a phone than one by one), keeping order.
     const stored = new Array(product.images.length); let next = 0, done = 0, failed = false;
     const total = product.images.length;
@@ -159,10 +166,25 @@ export class Api {
     data.images = images;
     // Brand (Nikki's own answer, optional public field since 22 November 2026): only a real text goes along.
     if(typeof product.brand === 'string' && product.brand.trim()) data.brand = product.brand.trim().slice(0,200);
+    return {data, internal, paths: stored.map(photo => photo.path)};
+  }
+  async save(product, version, {ai = null, onProgress = () => {}} = {}) {
+    const {data, internal} = await this.prepare(product, onProgress);
     // The only save route: the older save_garment is closed for direct calls (see the migration
     // close_save_garment), so there is no fallback that could skip the internal photos.
     try { return await this.request('/rest/v1/rpc/save_garment_with_private', {method:'POST',body:{p_id:product.key,p_data:data,p_version:version,p_internal:internal,p_ai:ai}}); }
     catch(e) { if(e.status === 404) e.message = 'Dit stuk is niet opgeslagen: de database is niet bijgewerkt. Je invoer blijft staan; vraag Martijn om hulp.'; throw e; }
+  }
+  // Haakjes-intake: the piece with its hooks, conversations and corrections in one transaction
+  // (save_garment_with_hooks). A hook names its photo by the place in product.images; here that
+  // becomes the content hash of the stored photo. No fallback to the save without hooks: the hooks
+  // would then be lost without anyone noticing.
+  async saveWithHooks(product, version, {ai = null, hooks, onProgress = () => {}} = {}) {
+    const {data, internal, paths} = await this.prepare(product, onProgress);
+    const hash = index => /\/([a-f0-9]{64})\.[a-z]+$/.exec(paths[index] || '')?.[1];
+    const p_hooks = {...hooks, hooks: hooks.hooks.map(({photoIndex, ...hook}) => ({...hook, photo: hash(photoIndex)}))};
+    try { return await this.request('/rest/v1/rpc/save_garment_with_hooks', {method:'POST',body:{p_id:product.key,p_data:data,p_version:version,p_internal:internal,p_ai:ai,p_hooks}}); }
+    catch(e) { if(e.status === 404) e.message = 'Dit stuk is niet opgeslagen: de database is nog niet bijgewerkt voor haakjes. Je invoer blijft op dit toestel staan; vraag Martijn om hulp.'; throw e; }
   }
   // Internal photos of one piece, with short-lived signed links. Staff only (RLS).
   async internalPhotos(id) {
@@ -193,12 +215,15 @@ export class Api {
     catch(e) { if(e.status === 404) return []; throw e; }
     return Array.isArray(rows) ? rows : [];
   }
-  async analyse(files, signal, lists, extra = {}) {
-    const images = await Promise.all(files.map(file=>new Promise((resolve,reject)=>{
+  encode(files) {
+    return Promise.all(files.map(file=>new Promise((resolve,reject)=>{
       if(file.size>2*1024*1024) {reject(Error('Foto te groot voor analyse.'));return;}
       const reader = new FileReader(); reader.onerror=()=>reject(Error('Foto onleesbaar.'));
       reader.onload=()=>resolve({mimeType:file.type,data:reader.result.split(',')[1]}); reader.readAsDataURL(file);
     })));
+  }
+  async analyse(files, signal, lists, extra = {}) {
+    const images = await this.encode(files);
     // Stop button and a time limit just above the server's own ~135 seconds (retry and fallback model included).
     const limit = AbortSignal.timeout(150000);
     const both = signal && AbortSignal.any ? AbortSignal.any([signal, limit]) : signal || limit;
@@ -211,5 +236,37 @@ export class Api {
     const limit = AbortSignal.timeout(20000);
     const both = signal && AbortSignal.any ? AbortSignal.any([signal, limit]) : signal || limit;
     return this.request('/functions/v1/begrijp',{method:'POST',body:{step, text:String(text).slice(0,400), lists, known},signal:both});
+  }
+  // Haakjes-intake: the regisseur looks at all photos of one piece and proposes hooks (points on a
+  // photo, normalized 0..1) and field values. Staff only; nothing is stored by the function.
+  async regisseur({files, sizes, internal, lists}, signal) {
+    const images = await this.encode(files);
+    const limit = AbortSignal.timeout(150000);
+    const both = signal && AbortSignal.any ? AbortSignal.any([signal, limit]) : signal || limit;
+    try { return await this.request('/functions/v1/regisseur',{method:'POST',body:{images, sizes, internal, ...(lists ? {lists} : {})},signal:both}); }
+    catch(e) { throw this.modelError(e, 'Meekijken'); }
+  }
+  // Haakjes-intake: one turn of the conversation about a hook or a field (function haakje). The
+  // browser sends the conversation so far; the function keeps nothing.
+  async haakje(body, signal) {
+    const limit = AbortSignal.timeout(70000);
+    const both = signal && AbortSignal.any ? AbortSignal.any([signal, limit]) : signal || limit;
+    try { return await this.request('/functions/v1/haakje',{method:'POST',body,signal:both}); }
+    catch(e) { throw this.modelError(e, 'Het gesprek'); }
+  }
+  // Plain words for what can go wrong with the two model functions. An AbortError stays as it is.
+  modelError(e, what) {
+    if(e.name === 'AbortError') return e;
+    e.message = e.status === 404 ? what + ' is nog niet ingesteld.' :
+      e.status === 401 ? 'Log opnieuw in om verder te gaan.' :
+      e.status === 403 ? 'Dit account heeft geen beheerrechten.' :
+      e.status === 429 ? 'De daglimiet is bereikt. Morgen kan het weer.' :
+      e.code === 'NOT_CONFIGURED' ? what + ' is nog niet ingesteld.' :
+      e.code === 'MODEL_BUSY' ? 'Het model is even te druk. Probeer het over een minuut opnieuw.' :
+      e.code === 'ANALYSIS_TIMEOUT' || e.code === 'TALK_TIMEOUT' || e.name === 'TimeoutError' ? 'Het duurde te lang. Probeer het opnieuw.' :
+      e.code === 'BAD_IMAGES' ? 'Een foto is niet geschikt om naar te kijken.' :
+      e.code === 'REFUSED' ? 'Hier kan het model niets over zeggen.' :
+      what + ' lukte niet. Probeer het opnieuw.';
+    return e;
   }
 }

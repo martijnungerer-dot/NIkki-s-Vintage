@@ -1,0 +1,172 @@
+// Haakjes-intake: de haakjes van één stuk in het concept op dit toestel. Zuivere functies op een gewoon object,
+// zonder DOM, netwerk of opslag (tests/haakjes.test.mjs).
+// Regels (CLAUDE.md): coördinaten genormaliseerd op de foto (0 tot 1), nooit pixels. Elk haakje heeft een
+// herkomst: 'ai' tot Nikki het aanpast of er een gesprek over opent, daarna 'mens', zonder extra klik.
+// Alleen 'mens' telt later als leervoorbeeld. Elke aanpassing van een AI-voorstel wordt als correctie bewaard.
+(function (root) {
+  var F = root.GSFHaakjes.fields, round4 = root.GSFHaakjes.layout.round4;
+  var CATEGORIES = ['materiaal', 'hardware', 'schade', 'label', 'constructie', 'overig'];
+  var MAX_HOOKS = 40, MAX_NAME = 60, MAX_VALUE = 200, MAX_TEXT = 600, NEAR = 0.06;
+  function uuid() {
+    if (root.crypto && root.crypto.randomUUID) return root.crypto.randomUUID();
+    return 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, function () { return Math.floor(Math.random() * 16).toString(16); });
+  }
+  function line(v, max) { return String(v === undefined || v === null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max); }
+  function draft(id) {
+    return { id: id || uuid(), at: Date.now(), soort: '', photos: [], hooks: [], fields: {}, origins: {}, suggest: {}, topics: {}, corrections: [], dismissed: [], ai: null, warnings: [] };
+  }
+  function find(d, id) { return d.hooks.filter(function (h) { return h.id === id; })[0] || null; }
+  function onPhoto(d, photo) { return d.hooks.filter(function (h) { return h.photo === photo; }); }
+  // Eén correctie per haakje (of veld) en soort: wie drie keer verbetert, laat één correctie achter, met het
+  // voorstel van de AI als 'voor' en het laatste woord van Nikki als 'na'.
+  function correct(d, ref, kind, before, after) {
+    var same = JSON.stringify(before) === JSON.stringify(after);
+    var old = d.corrections.filter(function (c) { return c.ref === ref && c.kind === kind; })[0];
+    if (old) {
+      if (JSON.stringify(old.before) === JSON.stringify(after)) d.corrections.splice(d.corrections.indexOf(old), 1); // terug naar het voorstel: geen correctie
+      else old.after = after;
+    } else if (!same) d.corrections.push({ id: uuid(), ref: ref, kind: kind, before: before, after: after });
+  }
+  // Nikki tikt op de foto: een nieuw haakje van haarzelf.
+  function add(d, at) {
+    if (d.hooks.length >= MAX_HOOKS) return null;
+    var hook = { id: uuid(), addId: uuid(), photo: at.photo, x: round4(at.x), y: round4(at.y), naam: '', waarde: '', categorie: 'overig', herkomst: 'mens', bevinding: '', ai: null, berichten: [] };
+    d.hooks.push(hook); return hook;
+  }
+  function edit(d, id, change) {
+    var hook = find(d, id); if (!hook) return null;
+    ['naam', 'waarde'].forEach(function (key) {
+      if (change[key] === undefined) return;
+      var next = line(change[key], key === 'naam' ? MAX_NAME : MAX_VALUE);
+      if (next === hook[key]) return;
+      hook[key] = next; hook.herkomst = 'mens';
+      if (hook.ai) { var b = {}, a = {}; b[key] = hook.ai[key]; a[key] = next; correct(d, id, key === 'naam' ? 'hernoemd' : 'waarde', b, a); }
+    });
+    return hook;
+  }
+  // Een gesprek openen maakt het haakje van Nikki: ze heeft ernaar gekeken.
+  function touch(d, id) { var hook = find(d, id); if (hook) hook.herkomst = 'mens'; return hook; }
+  function remove(d, id) {
+    var hook = find(d, id); if (!hook) return;
+    d.hooks.splice(d.hooks.indexOf(hook), 1);
+    d.corrections = d.corrections.filter(function (c) { return c.ref !== id; });
+    if (hook.ai) {
+      // Een weggehaald voorstel is zelf een correctie, en komt bij opnieuw kijken niet terug.
+      d.corrections.push({ id: uuid(), ref: id, kind: 'verwijderd', before: hook.ai, after: null });
+      d.dismissed.push({ photo: hook.photo, naam: String(hook.ai.naam).toLowerCase(), x: hook.ai.x, y: hook.ai.y });
+    }
+  }
+  // Haakjes zonder naam zijn niet af (Nikki tikte op de foto en bedacht zich): die verdwijnen stil.
+  function tidy(d, keep) { d.hooks = d.hooks.filter(function (h) { return h.naam || h.id === keep; }); }
+  function say(list, rol, tekst, model) {
+    var message = { id: uuid(), rol: rol === 'ai' ? 'ai' : 'mens', tekst: String(tekst).trim().slice(0, 2000) };
+    if (!message.tekst) return null;
+    if (model) message.model = String(model).slice(0, 80);
+    list.push(message); return message;
+  }
+  // De berichten die meegaan naar de specialist: de laatste, binnen de grenzen van de server.
+  function recent(list, max) {
+    var out = list.slice(-(max || 24)).map(function (m) { return { rol: m.rol, tekst: m.tekst.slice(0, MAX_TEXT) }; });
+    while (out.length && out[0].rol === 'ai' && out.length > 1 && out.length >= (max || 24)) out.shift();
+    return out;
+  }
+  function finding(d, id, text) {
+    var hook = find(d, id); if (!hook) return;
+    var next = line(text, 1000); if (!next || next === hook.bevinding) return;
+    correct(d, id, 'bevinding', { bevinding: hook.ai ? '' : null }, { bevinding: next });
+    hook.bevinding = next;
+  }
+  // Een veld zetten. origin 'mens': Nikki koos of zei het. Was er een AI-waarde, dan is dat een correctie.
+  function setField(d, key, value, origin) {
+    if (!F.BY[key]) return;
+    var was = d.fields[key], wasAi = d.origins[key] === 'ai';
+    if (F.has(value)) d.fields[key] = value; else delete d.fields[key];
+    if (origin === 'mens') {
+      if (wasAi || d.corrections.some(function (c) { return c.ref === 'veld:' + key; })) correct(d, 'veld:' + key, 'veld', { veld: key, waarde: wasAi ? was : undefined }, { veld: key, waarde: F.has(value) ? value : null });
+      if (F.has(value)) d.origins[key] = 'mens'; else delete d.origins[key];
+    } else if (F.has(value)) d.origins[key] = 'ai';
+    if (key === 'bont') {
+      // Helemaal bont en nog geen materiaal: dan is het materiaal bont. Zonder bont vervalt de bontsoort.
+      if (value === 'Ja' && !F.has(d.fields.materiaal)) { d.fields.materiaal = 'Bont'; d.origins.materiaal = origin === 'mens' ? 'mens' : 'ai'; }
+      if (value === 'Nee') { delete d.fields.bontsoort; delete d.origins.bontsoort; }
+    }
+  }
+  // Het antwoord van de regisseur verwerken. photoIds: de foto's in de volgorde waarin ze zijn verstuurd.
+  // Alles van Nikki (herkomst 'mens') blijft staan; alleen onaangeraakte AI-voorstellen worden vervangen.
+  function merge(d, result, photoIds) {
+    var r = result || {}, got = F.fromRegisseur(r.velden);
+    if (typeof r.soort === 'string' && r.soort.trim()) d.soort = r.soort.trim().slice(0, 40);
+    F.DEFS.forEach(function (def) {
+      var key = def.key;
+      if (d.origins[key] === 'mens') return;
+      if (F.has(got.fields[key])) setField(d, key, got.fields[key], 'ai');
+      else if (d.origins[key] === 'ai') { delete d.fields[key]; delete d.origins[key]; }
+    });
+    d.suggest = got.suggest;
+    d.hooks = d.hooks.filter(function (h) { return h.herkomst === 'mens' || photoIds.indexOf(h.photo) < 0; });
+    var close = function (a, b) { return a.photo === b.photo && Math.abs(a.x - b.x) < NEAR && Math.abs(a.y - b.y) < NEAR; };
+    (Array.isArray(r.haakjes) ? r.haakjes : []).forEach(function (h) {
+      var photo = photoIds[h.foto - 1];
+      if (!photo || d.hooks.length >= MAX_HOOKS) return;
+      var next = { photo: photo, x: round4(h.x), y: round4(h.y), naam: line(h.naam, MAX_NAME), waarde: line(h.waarde, MAX_VALUE) };
+      if (!next.naam) return;
+      var lower = next.naam.toLowerCase();
+      // Niet terugzetten wat Nikki weghaalde, en niets bovenop een haakje van Nikki.
+      if (d.dismissed.some(function (x) { return x.photo === photo && (x.naam === lower || close(x, next)); })) return;
+      if (d.hooks.some(function (x) { return x.photo === photo && (close(x, next) || x.naam.toLowerCase() === lower); })) return;
+      d.hooks.push({ id: uuid(), addId: null, photo: photo, x: next.x, y: next.y, naam: next.naam, waarde: next.waarde, categorie: CATEGORIES.indexOf(h.categorie) >= 0 ? h.categorie : 'overig',
+        herkomst: 'ai', bevinding: '', ai: { naam: next.naam, waarde: next.waarde, x: next.x, y: next.y }, berichten: [] });
+    });
+    (Array.isArray(r.fotos) ? r.fotos : []).forEach(function (f) {
+      var photo = d.photos.filter(function (p) { return p.id === photoIds[f.nr - 1]; })[0];
+      if (photo && !photo.roleByHand && typeof f.rol === 'string') photo.role = f.rol;
+    });
+    d.warnings = (Array.isArray(r.waarschuwingen) ? r.waarschuwingen : []).slice(0, 5);
+    d.ai = { soort: r.soort || '', velden: r.velden || {}, haakjes: Array.isArray(r.haakjes) ? r.haakjes : [], model: r.model || '' };
+    mainPhoto(d);
+  }
+  // Eén hoofdfoto: die Nikki koos, anders de voorkant, anders de eerste foto die de boetiek in mag.
+  function mainPhoto(d) {
+    var open = d.photos.filter(function (p) { return !p.internal; });
+    var chosen = open.filter(function (p) { return p.main && p.mainByHand; })[0] || open.filter(function (p) { return p.role === 'Voorkant'; })[0] || open[0] || null;
+    d.photos.forEach(function (p) { p.main = p === chosen; });
+    return chosen;
+  }
+  function removePhoto(d, photoId) {
+    d.photos = d.photos.filter(function (p) { return p.id !== photoId; });
+    var gone = d.hooks.filter(function (h) { return h.photo === photoId; }).map(function (h) { return h.id; });
+    d.hooks = d.hooks.filter(function (h) { return h.photo !== photoId; });
+    d.corrections = d.corrections.filter(function (c) { return gone.indexOf(c.ref) < 0; });
+    d.dismissed = d.dismissed.filter(function (x) { return x.photo !== photoId; });
+    mainPhoto(d);
+  }
+  // Wat bij opslaan naar de server gaat (save_garment_with_hooks). De foto van een haakje gaat mee als plek in
+  // de lijst foto's; de server-adapter (app/api.js) zet daar de bestandsnaam van de opgeslagen foto voor in de plaats.
+  function payload(d) {
+    var index = {}; d.photos.forEach(function (p, i) { index[p.id] = i; });
+    var hooks = [], messages = [], corrections = [], origins = {}, ids = {};
+    d.hooks.forEach(function (h) {
+      if (!h.naam || index[h.photo] === undefined || hooks.length >= MAX_HOOKS) return;
+      ids[h.id] = true;
+      var out = { id: h.id, photoIndex: index[h.photo], x: round4(h.x), y: round4(h.y), label: h.naam.slice(0, MAX_NAME), value: h.waarde.slice(0, MAX_VALUE), category: CATEGORIES.indexOf(h.categorie) >= 0 ? h.categorie : 'overig', origin: h.herkomst === 'mens' ? 'mens' : 'ai' };
+      if (h.bevinding) out.finding = h.bevinding.slice(0, 1000);
+      if (h.ai) out.ai = h.ai;
+      hooks.push(out);
+      h.berichten.forEach(function (m) { messages.push({ id: m.id, hook: h.id, role: m.rol, body: m.tekst.slice(0, 2000), model: m.model || null }); });
+      // Een haakje dat Nikki zelf zette is ook een les: de AI had het niet gezien.
+      if (h.addId) corrections.push({ id: h.addId, hook: h.id, kind: 'toegevoegd', before: null, after: { naam: h.naam, waarde: h.waarde, x: round4(h.x), y: round4(h.y) } });
+    });
+    Object.keys(d.topics).forEach(function (key) {
+      if (!F.BY[key]) return;
+      d.topics[key].forEach(function (m) { messages.push({ id: m.id, topic: key, role: m.rol, body: m.tekst.slice(0, 2000), model: m.model || null }); });
+    });
+    d.corrections.forEach(function (c) {
+      var field = String(c.ref).indexOf('veld:') === 0;
+      corrections.push({ id: c.id, hook: field ? null : c.ref, kind: c.kind, before: c.before === undefined ? null : c.before, after: c.after === undefined ? null : c.after });
+    });
+    F.DEFS.forEach(function (def) { if (F.has(d.fields[def.key]) && d.origins[def.key]) origins[def.key] = d.origins[def.key]; });
+    return { hooks: hooks, messages: messages.slice(-500), corrections: corrections.slice(-500), origins: origins };
+  }
+  root.GSFHaakjes.hooks = { CATEGORIES: CATEGORIES, MAX_HOOKS: MAX_HOOKS, uuid: uuid, draft: draft, find: find, onPhoto: onPhoto, add: add, edit: edit, touch: touch, remove: remove, tidy: tidy, say: say, recent: recent,
+    finding: finding, setField: setField, merge: merge, mainPhoto: mainPhoto, removePhoto: removePhoto, payload: payload };
+})(typeof window !== 'undefined' ? window : globalThis);

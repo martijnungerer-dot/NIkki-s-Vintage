@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Haakjes-demo: bontjas (referentie voor Claude Code)</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css"/>
+<style>
+:root{--text-primary:#1f1e1d;--text-secondary:#6b6a66;--surface-2:#fff;--border:rgba(0,0,0,.08);--border-strong:rgba(0,0,0,.2);--border-stronger:rgba(0,0,0,.4);--border-danger:#c0392b;--fill-accent:#2c6fd1;--fill-ghost-selected:rgba(0,0,0,.1);--fill-ghost-hover:rgba(0,0,0,.05);--font-sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--radius:8px}
+@media (prefers-color-scheme:dark){:root{--text-primary:#ececea;--text-secondary:#9b9a96;--surface-2:#1f1f1f;--border:rgba(255,255,255,.08);--border-strong:rgba(255,255,255,.2);--border-stronger:rgba(255,255,255,.4);--border-danger:#e8705f;--fill-accent:#6ea3f0;--fill-ghost-selected:rgba(255,255,255,.15);--fill-ghost-hover:rgba(255,255,255,.075)}body{background:#191919}}
+body{font-family:var(--font-sans);color:var(--text-primary);margin:0;padding:16px;max-width:720px;margin-inline:auto}
+button{font:inherit;font-size:14px;color:var(--text-primary);background:transparent;border:.5px solid var(--border-strong);border-radius:var(--radius);padding:6px 12px;cursor:pointer}
+button:hover{background:var(--fill-ghost-hover)}
+input[type=text]{font:inherit;color:var(--text-primary);background:transparent;border:.5px solid var(--border-strong);border-radius:var(--radius);padding:0 8px;box-sizing:border-box;width:100%}
+input[type=text]:focus{outline:2px solid var(--fill-accent);outline-offset:-1px}
+svg text{font-family:var(--font-sans)}
+.t{font-size:14px;fill:var(--text-primary)}
+.th{font-size:14px;font-weight:500;fill:var(--text-primary)}
+.ts{font-size:12px;fill:var(--text-secondary)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+</style>
+</head>
+<body>
+<h2 class="sr-only">Interactieve bontjas. Klik op de jas om een haakje te plaatsen; er springt direct een invoerbalk naar links of rechts om een naam en waarde te typen.</h2>
+<div style="display:flex;gap:8px;align-items:center;margin:0 0 4px;flex-wrap:wrap;">
+<button id="bF" aria-pressed="true">Voorkant</button>
+<button id="bB" aria-pressed="false">Achterkant</button>
+<button id="bFlip" aria-label="Draai de jas om"><i class="ti ti-refresh" aria-hidden="true"></i> Draai om</button>
+<button id="bAdd" aria-pressed="false"><i class="ti ti-plus" aria-hidden="true"></i> Haakje toevoegen</button>
+<span id="hint" style="font-size:13px;color:var(--text-secondary);">Sleep om te draaien, klik een label om te bewerken</span>
+</div>
+<svg id="stage" width="100%" viewBox="0 0 680 520" role="img" style="cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none;">
+<title>Bontjas, voor- en achteraanzicht</title>
+<desc>Getekende bontjas met haakjes naar gelabelde onderdelen. Haakjes kunnen worden toegevoegd, bewerkt en verwijderd.</desc>
+<defs>
+<pattern id="fur" width="9" height="9" patternUnits="userSpaceOnUse"><path d="M1 8 L3 2 M5 9 L7 3 M8 5 L9 2" stroke="#7d5640" stroke-width="0.8" fill="none" stroke-linecap="round"/></pattern>
+<path id="body" d="M262 112 Q340 96 418 112 L446 468 Q340 482 234 468 Z"/>
+<path id="slL" d="M262 112 L222 136 Q196 250 190 374 L240 386 Q246 300 254 236 Z"/>
+<path id="slR" d="M418 112 L458 136 Q484 250 490 374 L440 386 Q434 300 426 236 Z"/>
+</defs>
+<rect x="0" y="0" width="680" height="520" fill="transparent"/>
+<g id="coat">
+<g id="coatF">
+<path d="M340 70 L340 56 Q340 46 350 46 Q359 46 359 55" fill="none" stroke="#9a9a9a" stroke-width="2"/>
+<use href="#slL" fill="#4a2f22" stroke="#9a7a64" stroke-width="1"/>
+<use href="#slR" fill="#4a2f22" stroke="#9a7a64" stroke-width="1"/>
+<use href="#body" fill="#4a2f22" stroke="#9a7a64" stroke-width="1"/>
+<use href="#slL" fill="url(#fur)"/>
+<use href="#slR" fill="url(#fur)"/>
+<use href="#body" fill="url(#fur)"/>
+<path d="M296 262 L282 466 M384 262 L398 466" stroke="#2e1b13" stroke-width="0.6" opacity="0.6" fill="none"/>
+<path d="M191 344 L244 356 L240 388 L188 376 Z" fill="#7a5239" stroke="#2e1b13" stroke-width="0.8"/>
+<path d="M489 344 L436 356 L440 388 L492 376 Z" fill="#7a5239" stroke="#2e1b13" stroke-width="0.8"/>
+<path d="M191 344 L244 356 L240 388 L188 376 Z M489 344 L436 356 L440 388 L492 376 Z" fill="url(#fur)"/>
+<path d="M331 266 L349 266 L350 470 L330 470 Z" fill="#3a2318" stroke="#9a7a64" stroke-width="0.6"/>
+<rect x="336" y="270" width="8" height="16" rx="2" fill="#c4c7cd"/>
+<path d="M340 288 L340 312" stroke="#c4c7cd" stroke-width="3" stroke-dasharray="2 2" fill="none"/>
+<g fill="#b8903d" stroke="#6e531a" stroke-width="1"><circle cx="340" cy="336" r="6.5"/><circle cx="340" cy="372" r="6.5"/><circle cx="340" cy="408" r="6.5"/><circle cx="340" cy="444" r="6.5"/></g>
+<g fill="#d9b869"><circle cx="340" cy="336" r="2.5"/><circle cx="340" cy="372" r="2.5"/><circle cx="340" cy="408" r="2.5"/><circle cx="340" cy="444" r="2.5"/></g>
+<path d="M270 362 L304 404 L296 410 L262 368 Z M410 362 L376 404 L384 410 L418 368 Z" fill="#7a5239" stroke="#2e1b13" stroke-width="0.8"/>
+<path d="M240 452 Q340 464 440 452" fill="none" stroke="#c9ad98" stroke-width="0.8" stroke-dasharray="4 3"/>
+<path d="M268 120 Q262 100 276 92 Q282 76 300 76 Q312 66 326 72 Q340 64 354 72 Q368 66 380 76 Q398 76 404 92 Q418 100 412 120 L398 160 L340 266 L282 160 Z" fill="#6b4533" stroke="#9a7a64" stroke-width="1"/>
+<path d="M268 120 Q262 100 276 92 Q282 76 300 76 Q312 66 326 72 Q340 64 354 72 Q368 66 380 76 Q398 76 404 92 Q418 100 412 120 L398 160 L340 266 L282 160 Z" fill="url(#fur)"/>
+<path d="M304 100 Q340 112 376 100 L340 156 Z" fill="#2a1810"/>
+</g>
+<g id="coatB" style="display:none">
+<path d="M340 70 L340 56 Q340 46 350 46 Q359 46 359 55" fill="none" stroke="#9a9a9a" stroke-width="2"/>
+<use href="#slL" fill="#4a2f22" stroke="#9a7a64" stroke-width="1"/>
+<use href="#slR" fill="#4a2f22" stroke="#9a7a64" stroke-width="1"/>
+<use href="#body" fill="#4a2f22" stroke="#9a7a64" stroke-width="1"/>
+<use href="#slL" fill="url(#fur)"/>
+<use href="#slR" fill="url(#fur)"/>
+<use href="#body" fill="url(#fur)"/>
+<g id="strips" stroke="#2e1b13" stroke-width="0.8" opacity="0.7"></g>
+<path d="M340 160 L340 400" stroke="#2e1b13" stroke-width="0.6" stroke-dasharray="3 3" fill="none"/>
+<path d="M191 344 L244 356 L240 388 L188 376 Z M489 344 L436 356 L440 388 L492 376 Z" fill="#7a5239" stroke="#2e1b13" stroke-width="0.8"/>
+<path d="M191 344 L244 356 L240 388 L188 376 Z M489 344 L436 356 L440 388 L492 376 Z" fill="url(#fur)"/>
+<path d="M340 400 L316 470 L364 470 Z" fill="#7a2e3a" stroke="#2e1b13" stroke-width="0.8"/>
+<path d="M240 452 Q340 464 440 452" fill="none" stroke="#c9ad98" stroke-width="0.8" stroke-dasharray="4 3"/>
+<rect x="280" y="290" width="120" height="22" rx="2" fill="#3a2318" stroke="#9a7a64" stroke-width="0.8"/>
+<g fill="#b8903d" stroke="#6e531a" stroke-width="1"><circle cx="294" cy="301" r="6"/><circle cx="386" cy="301" r="6"/></g>
+<path d="M268 120 Q262 100 278 92 Q310 74 340 72 Q370 74 402 92 Q418 100 412 120 Q340 146 268 120 Z" fill="#6b4533" stroke="#9a7a64" stroke-width="1"/>
+<path d="M268 120 Q262 100 278 92 Q310 74 340 72 Q370 74 402 92 Q418 100 412 120 Q340 146 268 120 Z" fill="url(#fur)"/>
+<rect x="333" y="136" width="14" height="20" rx="2" fill="#7a2e3a" stroke="#2e1b13" stroke-width="0.8"/>
+</g>
+</g>
+<g id="labels"></g>
+</svg>
+<script>
+var H={
+front:[
+{id:'a1',x:300,y:108,t:'Bontkraag',d:'Nerts, shawlkraag'},
+{id:'a2',x:200,y:362,t:'Manchet',d:'Nerts, omgeslagen'},
+{id:'a3',x:284,y:386,t:'Zakken',d:'Schuine inzetzakken met bontbies'},
+{id:'a4',x:430,y:200,t:'Model',d:'Swingmodel, 7/8 lengte'},
+{id:'a5',x:340,y:278,t:'Rits',d:'Doorlopend, uit 2026, onder de sluitstrook'},
+{id:'a6',x:340,y:372,t:'Drukknopen',d:'Antiek messing, 4 stuks'}],
+back:[
+{id:'b1',x:300,y:106,t:'Bontkraag',d:'Nerts, doorlopend rond de nek'},
+{id:'b2',x:292,y:210,t:'Rugpanelen',d:'Nerts, horizontaal uitgelaten'},
+{id:'b3',x:330,y:432,t:'Rugsplit',d:'Open split, 70 cm'},
+{id:'b4',x:340,y:146,t:'Hanglus',d:'Zijde, bordeaux'},
+{id:'b5',x:394,y:301,t:'Halve riem',d:'2 knopen, messing'},
+{id:'b6',x:352,y:456,t:'Voering',d:'Zijde, bordeaux met merklabel'}]};
+var NS='http://www.w3.org/2000/svg',uid=100;
+var L=document.getElementById('labels'),C=document.getElementById('coat'),svg=document.getElementById('stage');
+var st=document.getElementById('strips');
+for(var y=160;y<=440;y+=22){var a=262-28*(y-112)/356,b=418+28*(y-112)/356;var ln=document.createElementNS(NS,'path');ln.setAttribute('d','M'+Math.round(a)+' '+y+' L'+Math.round(b)+' '+y);st.appendChild(ln);}
+function mk(n,at,tx){var e=document.createElementNS(NS,n);for(var k in at)e.setAttribute(k,at[k]);if(tx!==undefined)e.textContent=tx;return e;}
+function wrap(s,n){var w=(s||'').split(/\s+/).filter(Boolean),ls=[],c='';w.forEach(function(x){x=x.slice(0,n);if((c+' '+x).trim().length>n&&c){ls.push(c);c=x;}else c=(c+' '+x).trim();});if(c)ls.push(c);if(ls.length>3){ls=ls.slice(0,3);ls[2]=ls[2].slice(0,n-1)+'…';}return ls;}
+var ang=0,face='front',drag=false,moved=false,anim=false,x0=0,a0=0,raf=0,addMode=false;
+var editObj=null,editNew=false,editView='',nameEl=null,valEl=null;
+function build(){
+L.innerHTML='';
+var list=H[face];
+['L','R'].forEach(function(side){
+var arr=list.filter(function(o){return (o.x<340?'L':'R')===side;}).sort(function(p,q){return p.y-q.y;});
+var cur=34,items=[];
+arr.forEach(function(o){var ls=o===editObj?['','','','','','']:wrap(o.d,24);var ly=Math.max(o.y+4,cur);items.push({o:o,ls:ls,ly:ly});cur=ly+ls.length*15+30;});
+var last=items[items.length-1];
+if(last){var bot=last.ly+last.ls.length*15;if(bot>505){var sh=bot-505;items.forEach(function(i){i.ly=Math.max(30,i.ly-sh);});}}
+items.forEach(function(i){if(i.o===editObj)drawBar(i,side==='L');else draw(i,side==='L');});});
+if(editObj){setTimeout(function(){if(nameEl){nameEl.focus();}},60);}}
+function draw(i,left){
+var o=i.o,ly=i.ly;
+var g=mk('g',{style:'transition:opacity .15s','data-id':o.id});
+var xs=left?174:506,cx=left?214:466;
+g.appendChild(mk('path',{d:'M'+xs+' '+(ly-4)+' L'+cx+' '+(ly-4)+' L'+o.x+' '+o.y,fill:'none',style:'stroke:var(--text-secondary)','stroke-width':'1'}));
+var dot=mk('circle',{cx:o.x,cy:o.y,r:'3.5',style:'fill:var(--text-primary);stroke:var(--surface-2);stroke-width:1.5px'});g.appendChild(dot);
+var tx=left?168:512,an=left?'end':'start';
+g.appendChild(mk('text',{x:tx,y:ly,'text-anchor':an,'class':'th'},o.t));
+i.ls.forEach(function(s,k){g.appendChild(mk('text',{x:tx,y:ly+16+k*15,'text-anchor':an,'class':'ts'},s));});
+g.appendChild(mk('rect',{x:left?0:506,y:ly-18,width:'172',height:16+i.ls.length*15+8,fill:'transparent',style:'cursor:pointer'}));
+g.addEventListener('mouseenter',function(){if(drag||anim)return;Array.prototype.forEach.call(L.children,function(c){c.style.opacity=c===g?'1':'0.3';});dot.setAttribute('r','6');});
+g.addEventListener('mouseleave',function(){Array.prototype.forEach.call(L.children,function(c){c.style.opacity='1';});dot.setAttribute('r','3.5');});
+L.appendChild(g);}
+function drawBar(i,left){
+var o=i.o,by=i.ly-16,bx=left?4:510,w=166,h=104,ex=left?170:510,cx=left?214:466;
+var lg=mk('g',{});
+lg.appendChild(mk('path',{d:'M'+ex+' '+(by+16)+' L'+cx+' '+(by+16)+' L'+o.x+' '+o.y,fill:'none',style:'stroke:var(--fill-accent)','stroke-width':'1'}));
+lg.appendChild(mk('circle',{cx:o.x,cy:o.y,r:'6',style:'fill:var(--fill-accent);stroke:var(--surface-2);stroke-width:1.5px'}));
+L.appendChild(lg);
+var g=mk('g',{style:'opacity:0;transform:translateX('+(left?-16:16)+'px);transition:opacity .18s ease-out,transform .18s ease-out'});
+var fo=mk('foreignObject',{x:bx,y:by,width:w,height:h});
+var div=document.createElement('div');
+div.style.cssText='box-sizing:border-box;width:100%;height:100%;padding:6px;display:flex;flex-direction:column;gap:4px;background:var(--surface-2);border:0.5px solid var(--border-stronger);border-radius:8px;';
+nameEl=document.createElement('input');nameEl.type='text';nameEl.maxLength=20;nameEl.placeholder='Naam, bijv. vlek';nameEl.value=o.t;nameEl.setAttribute('aria-label','Naam van het haakje');nameEl.style.cssText='height:28px;font-size:13px;';
+valEl=document.createElement('input');valEl.type='text';valEl.maxLength=80;valEl.placeholder='Waarde, bijv. 2 cm';valEl.value=o.d;valEl.setAttribute('aria-label','Waarde van het haakje');valEl.style.cssText='height:28px;font-size:13px;';
+var row=document.createElement('div');row.style.cssText='display:flex;gap:4px;';
+var ok=document.createElement('button');ok.textContent='Klaar';ok.style.cssText='height:26px;font-size:13px;padding:0 10px;flex:1;';
+row.appendChild(ok);
+if(!editNew){var del=document.createElement('button');del.setAttribute('aria-label','Haakje verwijderen');del.style.cssText='height:26px;width:34px;padding:0;';del.innerHTML='<i class="ti ti-trash" aria-hidden="true"></i>';del.onclick=function(){removeEdit();build();};row.appendChild(del);}
+div.appendChild(nameEl);div.appendChild(valEl);div.appendChild(row);fo.appendChild(div);g.appendChild(fo);L.appendChild(g);
+function enter(){if(!nameEl.value.trim()){nameEl.style.borderColor='var(--border-danger)';nameEl.placeholder='Geef een naam';nameEl.focus();return;}commit();}
+ok.onclick=enter;
+[nameEl,valEl].forEach(function(el){el.addEventListener('keydown',function(e){if(e.key==='Enter')enter();if(e.key==='Escape')cancelEdit();});});
+nameEl.addEventListener('input',function(){nameEl.style.borderColor='';});
+g.getBoundingClientRect();
+requestAnimationFrame(function(){g.style.opacity='1';g.style.transform='translateX(0)';});}
+function removeEdit(){if(!editObj)return;H[editView]=H[editView].filter(function(h){return h!==editObj;});editObj=null;editNew=false;}
+function endEdit(){
+if(!editObj)return;
+var t=nameEl?nameEl.value.trim():'',d=valEl?valEl.value.trim():'';
+if(!t){if(editNew)removeEdit();else{editObj=null;}return;}
+editObj.t=t;editObj.d=d;editObj=null;editNew=false;}
+function commit(){endEdit();build();}
+function cancelEdit(){if(editNew)removeEdit();else editObj=null;build();}
+function editHook(id){var o=H[face].filter(function(h){return h.id===id;})[0];if(!o)return;editObj=o;editNew=false;editView=face;build();}
+function render(){
+var c=Math.cos(ang*Math.PI/180),f=c>=0?'front':'back';
+C.setAttribute('transform','translate(340 0) scale('+Math.max(Math.abs(c),0.001)+' 1) translate(-340 0)');
+if(f!==face){endEdit();face=f;document.getElementById('coatF').style.display=f==='front'?'':'none';document.getElementById('coatB').style.display=f==='back'?'':'none';build();act();}
+L.style.opacity=Math.abs(c)>0.97?'1':'0';}
+function act(){[['bF','front'],['bB','back']].forEach(function(p){var b=document.getElementById(p[0]),on=p[1]===face;b.setAttribute('aria-pressed',on);b.style.background=on?'var(--fill-ghost-selected)':'transparent';b.style.borderColor=on?'var(--border-stronger)':'';});}
+function to(t){cancelAnimationFrame(raf);anim=true;var s=ang,t0=performance.now(),D=Math.max(180,Math.min(450,Math.abs(t-s)*3));
+(function step(n){var p=Math.min(1,(n-t0)/D),e=p<0.5?2*p*p:1-Math.pow(-2*p+2,2)/2;ang=s+(t-s)*e;render();if(p<1)raf=requestAnimationFrame(step);else anim=false;})(t0);}
+function rest(){return Math.round(ang/180)*180;}
+function atRest(){return !anim&&Math.abs(ang-rest())<0.01;}
+function mv(e){if(Math.abs(e.clientX-x0)>4)moved=true;if(moved){ang=a0+(e.clientX-x0)*0.6;render();}}
+function up(e){
+window.removeEventListener('pointermove',mv);window.removeEventListener('pointerup',up);window.removeEventListener('pointercancel',up);
+drag=false;svg.style.cursor=addMode?'crosshair':'grab';
+if(!moved){var g=e.target&&e.target.closest?e.target.closest('[data-id]'):null;if(g&&e.type==='pointerup')editHook(g.getAttribute('data-id'));}
+else to(rest());}
+svg.addEventListener('pointerdown',function(e){
+if(e.target.closest&&e.target.closest('foreignObject'))return;
+if(editObj)commit();
+if(addMode){if(!atRest())return;var pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;var p=pt.matrixTransform(svg.getScreenCTM().inverse());
+if(p.x<180||p.x>500||p.y<40||p.y>480)return;
+var o={id:'h'+(uid++),x:Math.round(p.x),y:Math.round(p.y),t:'',d:''};H[face].push(o);editObj=o;editNew=true;editView=face;setAdd(false);build();return;}
+if(anim){cancelAnimationFrame(raf);anim=false;}
+drag=true;moved=false;x0=e.clientX;a0=ang;svg.style.cursor='grabbing';
+window.addEventListener('pointermove',mv);window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up);});
+function flip(){if(drag)return;to(rest()+180);}
+document.getElementById('bF').onclick=function(){if(face!=='front')flip();};
+document.getElementById('bB').onclick=function(){if(face!=='back')flip();};
+document.getElementById('bFlip').onclick=flip;
+function setAdd(on){addMode=on;var b=document.getElementById('bAdd');b.setAttribute('aria-pressed',on);b.style.background=on?'var(--fill-ghost-selected)':'transparent';b.style.borderColor=on?'var(--border-stronger)':'';svg.style.cursor=on?'crosshair':'grab';document.getElementById('hint').textContent=on?'Klik op de jas, bijvoorbeeld op een knoop of een vlek':'Sleep om te draaien, klik een label om te bewerken';}
+document.getElementById('bAdd').onclick=function(){if(addMode){setAdd(false);}else{if(editObj)commit();if(!atRest())to(rest());setAdd(true);}};
+build();act();render();
+</script>
+</body>
+</html>

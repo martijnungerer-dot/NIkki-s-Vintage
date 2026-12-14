@@ -48,7 +48,7 @@ Herkomst wordt vanzelf vastgelegd. Een haakje of gegeven is `ai` tot Nikki het a
 - **Modelkeuze:** meten met een testset van 20 tot 30 stukken waarbij Nikki het antwoord geeft. Per bijzonderheid kiezen we het goedkoopste model dat de testset haalt. De modeladapter maakt Gemini of Claude per rol instelbaar.
 - **Meten:** per bijzonderheid houden we bij hoe vaak Nikki de AI ongewijzigd laat staan. Alleen beheerders zien dat.
 
-**Stand:** de regisseur, één specialist voor gesprekken, de herkomst en de correcties zijn gebouwd in PR #76, maar nog niet uitgerold. De specialisten per bijzonderheid, de kennisbanken en de testset zijn nog niet gebouwd.
+**Stand (14 december 2026):** de regisseur, de herkomst en de correcties zijn live. Elk haakje heeft nu ook een open *onderdeel* (knopen, voering, zakken, …); acht kernonderdelen hebben een eigen specialist met vakkennis (`supabase/functions/_shared/specialisten.mjs`), de rest praat met de algemene specialist. De specialisten draaien op het model van de regisseur (kwaliteit eerst). Nog niet gebouwd: de kennisbank met Nikki's voorbeelden en notities, het meten per onderdeel en de testset.
 
 ## Nog aan te passen in de code
 

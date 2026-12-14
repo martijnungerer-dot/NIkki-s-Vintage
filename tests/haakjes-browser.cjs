@@ -53,6 +53,12 @@ async function sizes(h,label){
       await h.locator('#note[data-kind=kijkt]').waitFor();
       await h.locator('.dot').first().waitFor();
       assert.equal(state.regisseurCalls,1,'one automatic call after the last photo');
+      // The feedback pencil (review kit) sits in the top left corner of the photo, clear of the field buttons.
+      await page.waitForTimeout(1100);
+      const pen=await page.locator('.rk-host button').first().boundingBox(),frame=await page.locator('#haakjes').boundingBox(),stageBox=await h.locator('#stage').boundingBox();
+      assert.ok(pen&&Math.abs(pen.x-(stageBox.x+8))<2&&Math.abs(pen.y-(stageBox.y+8))<2,'pencil in the photo corner');
+      for(const b of await h.locator('.pill').evaluateAll(l=>l.map(e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height};})))
+        assert.ok(pen.x>=frame.x+b.x+b.w||pen.x+pen.width<=frame.x+b.x||pen.y>=frame.y+b.y+b.h||pen.y+pen.height<=frame.y+b.y,'the pencil covers no field button');
       const sent=calls(state,'/functions/v1/regisseur')[0].body;
       assert.equal(sent.images.length,2);assert.deepEqual(sent.sizes,[{w:768,h:1024},{w:768,h:1024}],'the smaller copies go to the regisseur');
       assert.deepEqual(sent.internal,[false,false]);assert.ok(sent.lists.kleur.includes('Zwart'));

@@ -16,6 +16,13 @@ export function startReview({api,admin}) {
         const f=frame.getBoundingClientRect(),r=photo.getBoundingClientRect();
         return {top:Math.round(f.top+r.top+8)+'px',left:Math.round(f.left+r.left+8)+'px'};
       }
+      // Haakjes: the top left corner of the photo, as in the shop. Bottom right covers the field buttons
+      // once there are photos; before that (no photo yet) bottom right is free.
+      if(screen==='haakjes'){
+        const frame=document.getElementById('haakjes'),stage=frame?.contentDocument?.getElementById('stage');
+        const s=stage?.getBoundingClientRect();
+        if(s?.width){const f=frame.getBoundingClientRect();return {top:Math.round(f.top+s.top+8)+'px',left:Math.round(f.left+s.left+8)+'px'};}
+      }
       // Nieuw stuk and Jouw collectie: bottom right, where the answer buttons leave room.
       return {bottom:'12px',right:'12px'};
     },

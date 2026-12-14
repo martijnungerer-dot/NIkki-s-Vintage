@@ -200,3 +200,13 @@ test('a doubtful species, brand or period reaches the boutique only as "Vermoede
   assert.equal(I.product(unsure,'x',[]).species,'Vermoedelijk vos');
   assert.equal(F.answers(fields,['bontsoort'],{...origins,titel:'mens'}).titel,'Lange vossenjas','Nikki\'s own title stays');
 });
+test('every hook carries its part to the save: the specialist\'s part, else its name; a new name drops an old part',()=>{
+  const d=start();
+  H.merge(d,{...answer,haakjes:[{...answer.haakjes[0],onderdeel:'Kraag'},{...answer.haakjes[1],onderdeel:'knopen'},answer.haakjes[2]]},['p1','p2']);
+  const [collar,button,stain]=d.hooks;
+  assert.equal(collar.onderdeel,'kraag');assert.equal(stain.onderdeel,'','the regisseur gave none');
+  H.setPart(d,stain.id,'Gebrek');assert.equal(stain.onderdeel,'gebrek');assert.equal(stain.herkomst,'ai','learning the part is not Nikki looking at it');
+  H.setPart(d,stain.id,'  ');assert.equal(stain.onderdeel,'gebrek','an empty answer keeps the part');
+  H.edit(d,button.id,{naam:'Rits'});assert.equal(button.onderdeel,undefined,'renamed: the part follows the new name');
+  assert.deepEqual(H.payload(d).hooks.map(h=>[h.label,h.part]),[['Kraag','kraag'],['Rits','rits'],['Vlek','gebrek']]);
+});

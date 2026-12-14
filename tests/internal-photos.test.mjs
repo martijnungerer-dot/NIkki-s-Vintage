@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile,readdir} from 'node:fs/promises';
 import {PGlite} from '@electric-sql/pglite';
-// Photos "Alleen voor controle": staff only, never reachable for visitors (docs/BEHEER-PLAN.md).
+// Photos "Alleen voor controle": staff only, never reachable for visitors (docs/BEHEER.md).
 const staff='11111111-1111-4111-8111-111111111111', outsider='22222222-2222-4222-8222-222222222222', id='33333333-3333-4333-8333-333333333333';
 const path=c=>id+'/'+c.repeat(64)+'.jpg';
 const front=path('a'), label=path('b'), seam=path('c');

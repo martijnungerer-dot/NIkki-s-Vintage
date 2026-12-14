@@ -24,7 +24,7 @@ Open punt en cursieve tekst: voorstel van de AI dat nog niemand heeft bekeken. G
 
 - **Coördinaten** van een haakje zijn een plek op de foto tussen 0 en 1, nooit pixels. Alleen `app/haakjes/layout.js` rekent om naar het scherm, en alleen om te tekenen.
 - **Herkomst:** `ai` tot Nikki het haakje aanpast of er een gesprek over begint, daarna `mens`. Voor gegevens geldt hetzelfde. Geen extra klik.
-- **Bontsoort komt alleen van Nikki.** De regisseur mag een soort voorstellen; die staat als eerste keuze met het woord "voorstel" en blijft onder "Nog nodig" tot Nikki kiest.
+- **Bontsoort:** de regisseur stelt een soort voor; die staat nu nog onder "Nog nodig" tot Nikki kiest. Volgens de grondregels van 14 december 2026 wordt dat een gewoon voorstel ([AI-SAMENWERKING.md](../AI-SAMENWERKING.md), nog aan te passen in de code).
 - **Alleen de regisseur start vanzelf**, ruim een seconde na de laatste foto, en opnieuw als er foto's bijkomen. Een foto weghalen start hem niet. Alles van Nikki blijft staan; alleen onaangeraakte voorstellen worden vervangen, en een weggehaald voorstel komt niet terug.
 - **De specialist** (gesprek) start alleen als Nikki iets stuurt of op "Wat zie je?" tikt. Hij krijgt een uitsnede rond het haakje, de bekende gegevens en het gesprek tot dan toe.
 - **Geen rommel:** tot het opslaan staat alles alleen in het concept op het toestel (IndexedDB `gsf-haakjes`). Opslaan schrijft stuk, haakjes, gesprekken en correcties in één transactie; mislukt er iets, dan is er niets geschreven. De serverfuncties bewaren niets.
@@ -52,7 +52,7 @@ Open punt en cursieve tekst: voorstel van de AI dat nog niemand heeft bekeken. G
 - `save_garment_with_hooks`: de enige schrijfroute. Controleert de haakjes, roept het bestaande `save_garment_with_private` aan (alle bestaande controles, versie en verkocht-status blijven gelden) en vervangt daarna de haakjes en gesprekken.
 - Daglimieten in `analysis_usage`: regisseur 100 per beheerder en 150 in totaal; gesprekken 300 per beheerder en 600 in totaal.
 
-Voor leren van Nikki (zie [LEREN-VAN-NIKKI.md](../LEREN-VAN-NIKKI.md)): alleen rijen met `origin = 'mens'` en de correcties tellen als voorbeeld.
+Voor het leren (zie [AI-SAMENWERKING.md](../AI-SAMENWERKING.md#modellen-en-leren-van-nikki)): alleen rijen met `origin = 'mens'` en de correcties tellen als voorbeeld.
 
 ## Nog niet
 

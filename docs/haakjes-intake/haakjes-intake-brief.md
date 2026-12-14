@@ -86,7 +86,7 @@ Meten: bouw een kleine testset van 20 tot 30 kledingstukken met het eigen oordee
 
 - Hoe ziet de huidige invoerkant eruit, welke stack en welke velden? Beschrijf wat blijft en wat vervalt.
 - Hoe verhouden haakjes zich tot bestaande productvelden? Moeten bevestigde haakjes productvelden of de beschrijving vullen? (Niet aannemen, voorleggen.)
-- Datalaag: de site gebruikt Airtable en Git. Controleer of Airtable past voor foto's en gespreksgeschiedenis. Let op: bijlage-links verlopen mogelijk na enige tijd en de API heeft een beperkt aantal verzoeken per seconde. Metadata in Airtable en foto's en gesprekken elders kan beter zijn.
+- Datalaag (beantwoord in sectie 11): de site gebruikte Airtable en Git. Controleer of Airtable past voor foto's en gespreksgeschiedenis. Let op: bijlage-links verlopen mogelijk na enige tijd en de API heeft een beperkt aantal verzoeken per seconde. Metadata in Airtable en foto's en gesprekken elders kan beter zijn.
 - API-sleutels van de AI-aanbieders horen alleen op de server.
 - Kosten en wachttijd per aanroep van de regisseur: meten bij de eerste versie.
 - Privacy van foto's: waar worden ze opgeslagen en wie kan erbij?
@@ -129,6 +129,6 @@ Vastgelegd bij het goedgekeurde plan. Bij verschil met de secties hierboven geld
 5. Later: verslepen, meerdere specialisten, testset en modelvergelijking, leren van voorbeelden, uitfaseren van het oude Nieuw stuk.
 
 **Stand 13 december 2026:** stap 1 tot en met 4 zijn gebouwd en getest met nagebootste diensten, nog niet uitgerold. Wat er staat en wat nog niet: [README.md](README.md). Bij het bouwen vastgelegd:
-- De bontsoort blijft van Nikki (bestaande projectregel): de regisseur stelt hem voor, Nikki kiest.
+- De bontsoort blijft van Nikki (bestaande projectregel): de regisseur stelt hem voor, Nikki kiest. *Vervangen op 14 december 2026: de bontsoort is een gewoon voorstel, zie [AI-SAMENWERKING.md](../AI-SAMENWERKING.md).*
 - De regisseur start opnieuw als er foto's bijkomen, niet als er een foto wordt weggehaald.
 - Een opgeslagen stuk opnieuw openen met zijn haakjes hoort bij stap 5.

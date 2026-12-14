@@ -1,53 +1,37 @@
-# Uitvoeringsplan
+# Plan
 
-## P0 — Projectfundering (deze fase)
+Wat klaar is, wat nu komt en wat later komt. De gebeurtenissen staan in [STATUS.md](STATUS.md).
 
-Opgeleverd: projectbrief, architectuurvoorstel, Airtable-schema met lege base en relaties, meetprotocol, gedeelde agentregels, toegangsverslag, PR-template en lokale documentatiecontrole.
+## Klaar
 
-Remote GitHub-repository: NIkki-s-Vintage, privé. Eerste upload/commit en CI-run zijn geverifieerd. Resterende app-aansluiting: map toevoegen aan Codex-projecten en desgewenst de nieuwe privé-repository aan de GitHub-connector toestaan. Lokale Git-toegang werkt. GitHub meldt dat branchregels met het huidige account niet worden afgedwongen voor deze private repository; voorlopig menselijke PR-review. Runtime-toegang voor de toekomstige shop is afzonderlijk werk in P2.
+- **Winkel live** volgens optie B: collectie, informatievenster, foto schermvullend met zoom, hartjes, Mijn favorieten, winkelmand (voorbeeldbetaling), delen, zoeken als gesprek, Mijn smaak met een persoonlijke volgorde en hoofdfoto.
+- **Beheer:** login met wachtwoord vergeten, Jouw collectie als fotoraster, verkocht met ongedaan maken en verkoopprijs, concepten op het toestel, foto's alleen voor controle, het feedbackpotlood.
+- **Invoer:** het oude Nieuw stuk (gesprek met Gemini, terugval). De haakjes-intake staat op `main` maar is nog niet uitgerold.
+- **Dagelijkse controle** om 15:00, met mail aan Nikki.
 
-## P1 — Productkeuzes en proefinvoer
+## Nu
 
-Eigenaar: Nikki met Martijn. Kies merknaam, startmarkt, taal, betaal-/winkelplatform, maatwerk versus theme, budget en stijl. Voer drie echte kledingstukken in, inclusief één afwijkende constructie en één zichtbaar gebrek. Controleer dat meetprotocol, fotografie en prijsinvoer in de praktijk werken.
+1. **Haakjes-intake uitrollen** (migratie, functies `regisseur` en `haakje`, sleutels) en laten testen door Nikki ([LIVEGANG.md](LIVEGANG.md#haakjes-intake-uitrollen)).
+2. **Code gelijktrekken met de grondregels** ([AI-SAMENWERKING.md](AI-SAMENWERKING.md)):
+   - de bontsoort is een gewoon voorstel;
+   - de melding bij beschermde soorten, met vastlegging;
+   - maten met marge en zekerheid;
+   - één tik "Klaar".
+3. **Oude prototypes en hun tests opruimen.** De winkel en optie B blijven.
+4. **Specialisten per bijzonderheid met een eigen kennisbank,** plus de testset van 20 tot 30 stukken voor de modelkeuze.
+5. **Het oude Nieuw stuk uitfaseren** zodra de haakjes-intake bewezen werkt.
 
-Werk daarnaast het [verkoopconcept](CONCEPT.md) uit: open vragen beantwoorden en een vraagtest zonder techniek opzetten. De platformkeuze houdt rekening met klantprofielen, meldingen en klantgegevens buiten Airtable.
+## Daarna
 
-Klaar wanneer: de drie records compleet en menselijk gecontroleerd zijn; open productbesluiten vastliggen; geen gefingeerde productclaims. Nog niet automatisch publiceren.
+- **Haakjes in de winkel:** bezoekers kunnen specifieke knopen, een kraag of een stof mooi vinden, voor gericht aanbieden.
+- **Prijsbeeld:** een richtprijs uit eigen verkopen (`garment_sales`) en, na akkoord, vraagprijzen van vergelijkbare stukken online.
+- **Verder werken op een ander apparaat:** concepten op de server.
+- **Bontsoort als voorkeur** in Mijn smaak, zodra er een stuk of twintig stukken met een bontsoort zijn.
+- **Merk tonen** in het informatievenster.
 
-## P2 — Contracten en verbindingen
+## Later: verkopen
 
-Eigenaar: één codingagent, daarna review door de ander of Martijn. Maak testbase/testwinkel, serverconfiguratie en een read-only Airtable-adapter. Leg de publieke productstructuur, nullable maten, prijzen in minor units en foutmeldingen vast. Valideer schema-IDs en permissions met een niet-publieke test. Schrijf zo nodig in een aparte testbase één duidelijk testrecord en controleer de roundtrip.
-
-Klaar wanneer: ontbrekende secrets een duidelijke fout geven; privévelden niet in browserpayloads voorkomen; ongeldige en dubbele SKU's worden geweigerd; volledige paginering en 429-herstel getest zijn. De websiteserver heeft eigen beperkte toegang; de chatkoppeling wordt niet hergebruikt als verborgen credential.
-
-## P3 — Collectie en productpagina
-
-Eigenaar: codingagent op eigen branch. Bouw responsive collectie, filters, productpagina, foto's, maten en conditieweergave met fixtures. Neem loading, lege collectie, onbekende maten, ontbrekende foto en uitverkocht mee. Gebruik echte content pas na toestemming binnen de publicatietaak.
-
-Klaar wanneer: mobiele pagina's en toetsenbordbediening werken, maten begrijpelijk zijn en essentiële informatie niet alleen in foto's staat. Build, typecheck, passende componentchecks en visuele controle geslaagd.
-
-## P4 — Publicatie en checkout
-
-Bouw publisher, duurzame jobadministratie, media-overdracht, commerce-koppeling, webhookverificatie en reconciliatie. Zet het unieke exemplaar eenmalig op voorraad. Checkout via het gekozen platform. Ondersteun mislukte stappen en veilige herhaling.
-
-Verplichte scenario's: twee kopers/één SKU; herhaalde publish zonder extra product of voorraad; dubbele en vertraagde webhook; betaalfout; ontbrekende webhook; geannuleerde order; retour zonder automatische herverkoop; verkocht product met latere tekstwijziging; Airtable-storing; vertraagde cataloguscache; offline verkoop. Bewezen gedrag vastleggen, geen garanties uit een architectuurdiagram afleiden.
-
-## P5 — Klaar voor lancering
-
-Nikki controleert alle publieke content en conditiefoto's. Martijn controleert toegang, monitoring, back-up/herstel, betaal- en verzendinstellingen en releaseprocedure. Laat de toepasselijke verkoopvoorwaarden voor materiaal, landen en platform, retourbeleid en bedrijfsgegevens verifiëren voordat verkoop wordt aangezet. Deze projectdocumenten leveren geen juridische beoordeling.
-
-Klaar wanneer: een volledige testorder en herstelproef slagen; restore van collectie-invoer is beproefd; statusmeldingen bruikbaar zijn; productiedomein en toegang goed staan; eigenaar de release heeft geautoriseerd.
-
-## Kernlijn: Gemini leert van Nikki (protocol)
-
-Uitgewerkt in [LEREN-VAN-NIKKI.md](LEREN-VAN-NIKKI.md) (Martijn, 22 november 2026): elk opgeslagen stuk bewaart Gemini's voorstel naast Nikki's keuze; die verschillen en haar eigen woorden worden voorbeelden bij volgende analyses. Bouwen in een eigen PR na de feedbackreparaties van 19 november.
-
-## Goede ideeën voor later
-
-- **Verder werken op een ander apparaat** (Martijn, 22 november 2026): concepten staan nu alleen op het toestel waar ze zijn gemaakt. Later op de server bewaren (privé, alleen beheer, met privéfoto-opslag), zodat Nikki op de laptop verder kan met een stuk van haar telefoon en een concept niet meer verloren kan gaan bij het wissen van browsergegevens.
-- **Bontsoort als voorkeur in Mijn smaak** (Martijn en Claude, 26 november 2026): nu kent Mijn smaak alleen met of zonder bont. Oppakken zodra er een stuk of twintig stukken met een ingevulde bontsoort zijn; vraagt een uitbreiding van het smaakprofiel en de personalisatie.
-- **Merk in de winkel tonen**: het veld `brand` bestaat sinds 22 november; tonen in het informatievenster is een winkelwijziging met akkoord.
-
-## Eerste taak na de fundering
-
-Doe P1 vóór het bouwen van een volledige frontend. Vervolgens P2 met een read-only catalogusadapter. Zo wordt eerst bewezen dat Nikki's echte kleding- en meetgegevens passen bij het ontwerp.
+- Een winkelplatform kiezen voor betaling, voorraad en orders ([ARCHITECTURE.md](ARCHITECTURE.md#later-verkopen)).
+- Verzending, retouren, verkooplanden en bedrijfsgegevens.
+- De meldtekst over beschermde soorten laten nakijken door een deskundige.
+- Klantaccount, hartjes op meerdere apparaten, pasprofiel en meldingen ([CONCEPT.md](CONCEPT.md)).

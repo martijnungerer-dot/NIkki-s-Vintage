@@ -1,25 +1,26 @@
 @AGENTS.md
 
-De gedeelde projectregels staan in AGENTS.md. Controleer bij start met /context of de projectinstructies geladen zijn. Lees docs/COLLABORATION.md voor branch- en overdrachtsafspraken. Een ingelogde Claude-sessie geeft niet automatisch toegang tot GitHub of Airtable.
+De projectregels staan in AGENTS.md. Controleer bij de start met /context of ze geladen zijn. Een ingelogde Claude-sessie geeft niet vanzelf toegang tot GitHub of Supabase.
 
 ## Startroutine bij een nieuwe sessie
 
-1. Controleer branch en werkboom, en lees docs/STATUS.md, docs/PLAN.md en docs/CONCEPT.md.
-2. Als de Airtable-connector beschikbaar is: lees alleen (geen schrijfacties) de base uit `airtable/connection.json`. Tel per tabel de records en vat per SKU samen: Editorial status, Condition, of er een gekoppelde meetset (met Verification) en foto's zijn. Lees of toon geen privévelden (Provenance notes, Purchase cost minor, Storage location) en geen Sync error-inhoud.
-3. Meld kort: wat is er veranderd sinds de laatste regel in docs/STATUS.md, waar het project staat in PLAN.md, en wat de logische volgende stap is. Meld expliciet als Airtable niet bereikbaar was.
-4. Werk docs/STATUS.md alleen bij als onderdeel van een taak die wordt gecommit, met gecontroleerde feiten.
+1. Controleer branch en werkboom. Lees `docs/STATUS.md` en `docs/PLAN.md`.
+2. Kan het: lees nieuwe feedback in Supabase `public.review_notes`. Alleen lezen, en welke al zijn afgehandeld staat in `docs/FEEDBACK-OPVOLGING.md`.
+3. Meld kort:
+   - wat er veranderd is sinds de laatste regel in STATUS;
+   - waar het project staat;
+   - wat de logische volgende stap is.
 
-Schrijven naar Airtable alleen als de gebruiker daar in die sessie concreet om vraagt. Standaard vult de gebruiker, Nikki of een andere afgesproken agent Airtable.
+   Zeg erbij wat niet bereikbaar was.
+4. Werk `docs/STATUS.md` alleen bij als deel van een taak die wordt gecommit, met gecontroleerde feiten.
 
 ## Invoerkant: haakjes-intake
 
-Volledige brief: docs/haakjes-intake/haakjes-intake-brief.md. Referentie-UI: docs/haakjes-intake/haakjes-demo.html.
+Brief: [docs/haakjes-intake/haakjes-intake-brief.md](docs/haakjes-intake/haakjes-intake-brief.md). Referentie: [haakjes-demo.html](docs/haakjes-intake/haakjes-demo.html). Grondregels en modellen: [docs/AI-SAMENWERKING.md](docs/AI-SAMENWERKING.md).
 
-- Snelheid en gebruiksgemak gaan voor. Geen bevestigingsstappen, statusworkflows of extra schermen.
-- Zware AI-acties (uitsnede beoordelen, onderzoek, gesprek) alleen op verzoek van de gebruiker, nooit automatisch.
-- Alleen de regisseur (zwaar model) draait automatisch bij uploaden. Specialisten starten pas als een haakje wordt geopend.
-- Elk haakje heeft een onzichtbare herkomstvlag: `ai` tot de mens het aanpast of er een gesprek over opent, daarna `mens`. Geen extra klik hiervoor.
-- Alleen haakjes met herkomst `mens` tellen als leervoorbeeld. Onbekeken AI-voorstellen nooit.
-- Coördinaten van haakjes altijd genormaliseerd opslaan (0 tot 1), nooit in pixels.
-- Minimalistische UI: alleen het essentiële tonen.
-- Begin elke grote wijziging in Plan Mode en werk op een aparte branch.
+- **Snelheid en gebruiksgemak gaan voor.** Geen bevestigingsstappen, statusworkflows of extra schermen. Nikki zegt één keer "Klaar voor de winkel".
+- **Alleen de regisseur (zwaar model) draait vanzelf** bij het uploaden. Specialisten en andere zware acties (uitsnede, onderzoek, gesprek) starten alleen op verzoek, als een haakje of gegeven wordt geopend.
+- **Herkomst:** elk haakje en gegeven is `ai` tot de mens het aanpast of er een gesprek over opent; daarna `mens`. Geen extra klik. Alleen `mens` telt als leervoorbeeld, een onbekeken AI-voorstel nooit.
+- **Coördinaten** van haakjes zijn genormaliseerd (0 tot 1), nooit pixels.
+- **Minimalistische UI:** alleen het essentiële.
+- **Grote wijzigingen** beginnen in Plan Mode, op een aparte branch.

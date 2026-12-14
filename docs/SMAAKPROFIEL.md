@@ -2,11 +2,11 @@
 
 Vastgelegd op 10 november 2026, op verzoek van Martijn. Doel: de selectie, volgorde en hoofdfoto in de boetiek afstemmen op de smaak van een bezoeker. Dat gebeurt zonder login en privacyvriendelijk, met een AI-aanroep alleen via een eigen server. Elk stuk is uniek en kan morgen weg zijn. Daarom leren we geen voorkeur voor stukken, maar voor **kenmerken**.
 
-Codex begon hieraan en stopte op zijn limiet; Claude Code heeft het opgepakt. Merge en release blijven bij Martijn. Losse onderdelen volgen [FRONTEND-PLAN.md](FRONTEND-PLAN.md): één bestand per onderdeel, één eigenaar.
+Losse onderdelen volgen [FRONTEND-PLAN.md](FRONTEND-PLAN.md): één bestand per onderdeel.
 
 ## Waar het profiel op rust
 
-Nikki vult per stuk deze publieke velden in en controleert ze (contract in `supabase/migrations/…_catalog.sql`): materiaal, model (silhouet/kraag), kleur, lengte, pasvorm, periode, bijzonderheden, bontklasse en prijs. Dat zijn de kenmerkdimensies. Er wordt **niets uit foto's afgeleid** en er komen geen nieuwe claims bij.
+Elk stuk heeft deze publieke velden ([DATA-MODEL.md](DATA-MODEL.md)): materiaal, model (silhouet/kraag), kleur, lengte, pasvorm, periode, bijzonderheden, bontklasse en prijs. Dat zijn de kenmerkdimensies. Het profiel leidt zelf niets uit foto's af.
 
 - Conditiewoorden zoals Vlek, Reparatie en Kale plek zijn geen smaak en tellen niet mee. Periode "Onbekend" ook niet.
 - De prijs telt mee als prijsklasse (tot €100, €100–200, €200–350, €350–600, vanaf €600).
@@ -38,13 +38,13 @@ Nikki vult per stuk deze publieke velden in en controleert ze (contract in `supa
 
 | | Onderdeel | Bestanden | Status en eigenaar |
 |---|---|---|---|
-| 1 | **Datamodel** `TasteProfile`, opslag, schoonmaak, verval | `app/taste/types.d.ts`, `app/taste/profile.js` | **Klaar** (Claude Code, deze sessie) |
-| 2 | **Signaalverwerking** en lokale terugval-rangschikking | `app/taste/aggregate.js`, `app/taste/ranking.js` | **Klaar** (deze sessie) |
-| 3 | **Payload, systeemprompt en controle** van het AI-antwoord | `supabase/functions/personalise/prompt.mjs` | **Klaar als pure functies** (deze sessie) |
-| 3b | Kernaansluiting: extra publieke velden en `NikkiShop.onSignal` | `app/store-extension.js` | **Klaar** (deze sessie) |
-| 4 | **Venster "Mijn smaak"** in het Shop-menu, leren, en de knoppen **meer/minder zoals dit** in de foto | `app/store-screens/taste.js` (blauwdruk), `tests/storefront-taste.cjs` | **Volgende Claude Code-sessie.** Opdracht hieronder. |
-| 5 | **Server-proxy** `personalise`: herkomst, grootte, limiet per bezoeker per dag, catalogus ophalen, Gemini-aanroep met `prompt.mjs`, terugval bij storing | `supabase/functions/personalise/handler.mjs`, `index.ts`, migratie `20261110210000_personalise_usage.sql` | **Klaar** (Claude Code). Getest met nagebootste diensten. Live na uitrol door Martijn: [LIVEGANG.md](LIVEGANG.md). |
-| 6 | **Winkel herordenen** met de AI-volgorde, en per stuk de **hoofdfoto** die bij de bezoeker past | `app/store-screens/personalise.js`, `api.personalise` in de kern, `NikkiApp.personalise` in `app/main.js` | **Klaar** (Claude Code). Werkt zodra er een profiel is, dus na onderdeel 4. |
+| 1 | **Datamodel** `TasteProfile`, opslag, schoonmaak, verval | `app/taste/types.d.ts`, `app/taste/profile.js` | **Klaar** |
+| 2 | **Signaalverwerking** en lokale terugval-rangschikking | `app/taste/aggregate.js`, `app/taste/ranking.js` | **Klaar** |
+| 3 | **Payload, systeemprompt en controle** van het AI-antwoord | `supabase/functions/personalise/prompt.mjs` | **Klaar** |
+| 3b | Kernaansluiting: extra publieke velden en `NikkiShop.onSignal` | `app/store-extension.js` | **Klaar** |
+| 4 | **Venster "Mijn smaak"** in het Shop-menu, leren, en de knoppen **meer/minder zoals dit** in de foto | `app/store-screens/taste.js`, `tests/storefront-taste.cjs` | **Klaar.** Sinds 26 november 2026 zonder uitlegtekst: voorkeuren als kaartjes met duimpje, toevoegen uit een vaste lijst (PR #73). |
+| 5 | **Server-proxy** `personalise`: herkomst, grootte, limiet per bezoeker per dag, catalogus ophalen, Gemini-aanroep met `prompt.mjs`, terugval bij storing | `supabase/functions/personalise/handler.mjs`, `index.ts`, migratie `20261110210000_personalise_usage.sql` | **Klaar** en live ([LIVEGANG.md](LIVEGANG.md)). |
+| 6 | **Winkel herordenen** met de AI-volgorde, en per stuk de **hoofdfoto** die bij de bezoeker past | `app/store-screens/personalise.js`, `api.personalise` in de kern, `NikkiApp.personalise` in `app/main.js` | **Klaar**. |
 | 7 | Meten (A/B: gepersonaliseerd tegenover Nikki's volgorde) | — | Later, vóór de test met Nikki en anderen (zie Besluiten, punt 8) |
 
 Getest in `tests/taste.test.mjs` (14 tests, onderdeel van `npm test`). De browsermodules draaien in de test precies zoals in de winkel. Ook bewaakt: dezelfde kenmerken in browser en server, geen privévelden of ID's in profiel en payload, verval, de uit-stand, gemanipuleerde opslag, budget- en statusfilter, de kandidaatgrens en de controle van het AI-antwoord. De browsertest controleert de signalen in de echte winkel, en dat er nog niets wordt opgeslagen. TypeScript-controle: `npx -p typescript@5.6.3 tsc --noEmit --allowJs --checkJs --target es2022 --lib es2022,dom app/taste/*.js app/taste/types.d.ts` gaf geen fouten. TypeScript is geen projectafhankelijkheid.
@@ -57,13 +57,7 @@ Getest in `tests/taste.test.mjs` (14 tests, onderdeel van `npm test`). De browse
 4. Tijdens de sessie blijft die volgorde staan, ook na herladen (dan opent de winkel op de eerste AI-keuze) en ook als hartjes of de mand het profiel intussen veranderen. Er volgt geen nieuwe aanroep. Een nieuwe volgorde komt bij een nieuwe sessie, of als "Mijn smaak" `NikkiPersonalise.refresh()` aanroept na een expliciete keuze.
 5. Zonder profiel of met personalisatie uit: Nikki's volgorde. Bij een storing blijft de lokale volgorde staan.
 
-Collectie gebruikt dezelfde persoonlijke volgorde (sortering "Boetiek"). Stukken die de server weglaat, zoals stukken boven het budget, komen achteraan in Nikki's volgorde. De korte uitleg "waarom past dit bij jou" zit in `prompt.mjs`, maar de server vraagt hem voorlopig niet op (kosten). Aanzetten kan zodra er een plek in het ontwerp is. Een profiel zonder voorkeuren kost geen aanroep. Review en verwerking: [REVIEW-SMAAKPROFIEL.md](REVIEW-SMAAKPROFIEL.md).
-
-## Opdracht voor de volgende Claude Code-sessie (onderdeel 4)
-
-Kopieer dit als startbericht (pas nadat PR #24 is gemerged):
-
-> Lees AGENTS.md, docs/SMAAKPROFIEL.md (vooral "Besluiten"), `app/taste/types.d.ts` en de blauwdruk in `app/store-screens/taste.js`. Begin op de nieuwste `main` met een eigen branch. Bouw onderdeel 4: het venster "Mijn smaak" als vierde regel in het Shop-menu, het leren via `NikkiShop.onSignal`, en de knoppen meer/minder zoals dit in de foto, aan de andere kant dan het hartje. Werk alleen in `app/store-screens/taste.js`, een eigen blok in `app/store-layout.css`, het menu-anker in `scripts/build-cloud.mjs` en een eigen test `tests/storefront-taste.cjs`. Wijzig `app/taste/*` en `app/store-extension.js` niet; als het contract tekortschiet, stop dan en beschrijf wat nodig is. Herordenen en de AI-aanroep zijn al gebouwd (onderdelen 5 en 6, `app/store-screens/personalise.js`); roep na een expliciete keuze of aan/uit alleen `window.NikkiPersonalise.refresh()` aan en wijzig dat bestand niet. Lever een PR met beelden op 390 en 320 px naast optie B.
+Collectie gebruikt dezelfde persoonlijke volgorde (sortering "Boetiek"). Stukken die de server weglaat, zoals stukken boven het budget, komen achteraan in Nikki's volgorde. De korte uitleg "waarom past dit bij jou" zit in `prompt.mjs`, maar de server vraagt hem voorlopig niet op (kosten). Aanzetten kan zodra er een plek in het ontwerp is. Een profiel zonder voorkeuren kost geen aanroep.
 
 ## Besluiten van Martijn (10 november 2026)
 

@@ -23,4 +23,4 @@ De records en tekeningen komen uit de bestaande publieke catalogus-testinterface
 
 Herhalen: `npm run build && npm run test:browser`. De browsertest schrijft de nieuwe losse beelden naar `work/option-b-screenshots/` (of `NIKKI_SCREENSHOTS`). De voor-beelden zijn gemaakt vóór de implementatie op de geverifieerde main. De vergelijkingen combineren alleen die twee beelden met een kopregel.
 
-De browsertest controleert zoeken/filteren/sorteren, lokale hartjes en mand, terugkeer uit details met behoud van scroll en focus, actuele fotolinks en beschikbaarheid, lege lijsten, knoppen van minstens 44 px, tekst naast foto's en werking op 568 px hoge schermen. Zie [functieoverzicht en testgrenzen](../../FUNCTIONALITEIT.md). De bestaande referentievergelijking en cloudtests blijven actief.
+De browsertest controleert zoeken/filteren/sorteren, lokale hartjes en mand, terugkeer uit details met behoud van scroll en focus, actuele fotolinks en beschikbaarheid, lege lijsten, knoppen van minstens 44 px, tekst naast foto's en werking op 568 px hoge schermen. Zie [het frontendplan](../../FRONTEND-PLAN.md). De bestaande referentievergelijking en cloudtests blijven actief.

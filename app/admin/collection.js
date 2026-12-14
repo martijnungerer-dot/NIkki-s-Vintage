@@ -13,7 +13,7 @@ export function createCollection({api,$,state,show,say,shopStatus,action,control
     if(!record||record.images.length!==row.data.images.length)throw Error('Niet alle foto’s van dit stuk konden worden geopend. Probeer het later opnieuw.');
     return record;
   }
-  // Jouw collectie: a grid of photo cards (docs/BEHEER-ONTWERPBRIEF.md). The first card (+) is
+  // Jouw collectie: a grid of photo cards (docs/BEHEER.md). The first card (+) is
   // fixed in app/index.html; the cards of the pieces are rebuilt here.
   const euro=minor=>new Intl.NumberFormat('nl-NL',{style:'currency',currency:'EUR',minimumFractionDigits:minor%100?2:0}).format(minor/100);
   const UNDO_MS=5000;

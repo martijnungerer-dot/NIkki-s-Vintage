@@ -1,51 +1,36 @@
-# Nikki Vintage
+# Guaranteed Secondhand Fur
 
-## Cloudpilot — 3 november 2026
+Webshop voor Nikki's unieke vintage jassen van bont, leer en shearling. Elk stuk is één exemplaar. Live (proef): https://nikki-s-vintage.martijnungerer.workers.dev
 
-De verbonden proefapp is uitgebreid met code voor Supabase-opslag, beheerderslogin en optionele Gemini-fotoanalyse. Begin bij [de begeleide installatie](docs/SUPABASE-START.md). [De modulaire cloudapp](app/README.md) bouw je met `npm run build`. Supabase en Gemini zijn nog niet live verbonden; checkout blijft buiten deze pilot. De oudere architectuur en toegangsstatus hieronder zijn historische uitgangspunten.
+## Hoe het in elkaar zit
 
-Projectstart voor Nikki's gecureerde webshop met unieke vintage kledingstukken van bont, leer en shearling. ‘Nikki Vintage’ is een werknaam.
+- **Winkel voor bezoekers:** `app/`, gebouwd met `npm run build` en gepubliceerd door Cloudflare Workers zodra `main` verandert. Ontwerp volgens `concept/ontdekken-optie-b.html`.
+- **Beheer en invoer voor Nikki:** in dezelfde app achter een login. De nieuwe invoer met haakjes staat in `app/haakjes/`. Het oude Nieuw stuk (`app/intake/`) blijft voorlopig als terugval.
+- **Gegevens, foto's, login en AI:** Supabase (project `naxjrskfdedwvoeltigs`). De migraties staan in `supabase/migrations/`, de serverfuncties in `supabase/functions/`. Gemini en Claude worden alleen op de server aangeroepen.
+- **Nog niet:** echte betaling, reservering en klantaccounts. De winkelmand is een voorbeeld. Airtable wordt niet gebruikt (`airtable/` is archief).
 
-## Stand op 1 november 2026
+## Documenten
 
-- Deze map bevat de projectdocumentatie, het Airtable-schema en de afspraken voor Codex en Claude. De webshop zelf is nog niet gebouwd.
-- Airtable is aangemaakt in **My First Workspace**: [Nikki Vintage — Inventory](https://airtable.com/appcR1TGKaoc4XAU4).
-- Drie tabellen: **Garments**, **Measurements**, **Media**. Metingen en foto's zijn gekoppeld aan kledingstukken. Er zijn geen fictieve voorraadartikelen toegevoegd.
-- De privé-repository is [NIkki-s-Vintage](https://github.com/martijnungerer-dot/NIkki-s-Vintage), onder `martijnungerer-dot`. GitHub meldt dat branchregels met de huidige accountinstellingen voor deze privé-repository niet worden afgedwongen; zie [toegang](docs/ACCESS.md).
-- Alle 18 projectbestanden zijn geüpload; de eerste automatische GitHub-controle is geslaagd. Lokale Git-toegang werkt. De GitHub-connector heeft op 1 november 2026 opnieuw lees- en schrijftoegang bevestigd; sidebarprojectregistratie is hier niet geverifieerd.
-- Claude Code is lokaal aanwezig en meldt een ingelogde sessie. Er is nog geen Claude-werksessie op dit project gestart.
-- Een werkende Airtable-verbinding in deze chat is geen toegangssleutel voor de toekomstige website of voor Claude. Die verbindingen worden afzonderlijk ingericht.
+| Document | Waarover |
+|---|---|
+| [AGENTS.md](AGENTS.md) | Projectregels voor Codex en Claude |
+| [docs/STATUS.md](docs/STATUS.md) | Wat er gebeurd is (logboek) |
+| [docs/PLAN.md](docs/PLAN.md) | Wat klaar is, wat nu komt, ideeën |
+| [docs/AI-SAMENWERKING.md](docs/AI-SAMENWERKING.md) | Grondregels voor de AI en de modellen |
+| [docs/haakjes-intake/](docs/haakjes-intake/README.md) | De nieuwe invoer met haakjes |
+| [docs/CONCEPT.md](docs/CONCEPT.md) | Verkoopconcept, merk en open vragen |
+| [docs/FRONTEND-PLAN.md](docs/FRONTEND-PLAN.md), [docs/SMAAKPROFIEL.md](docs/SMAAKPROFIEL.md) | De winkel: onderdelen, smaakprofiel |
+| [docs/BEHEER.md](docs/BEHEER.md) | Beheerkant voor Nikki |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/DATA-MODEL.md](docs/DATA-MODEL.md), [app/README.md](app/README.md) | Techniek en datacontract |
+| [docs/SUPABASE-START.md](docs/SUPABASE-START.md), [docs/LIVEGANG.md](docs/LIVEGANG.md) | Inrichten en uitrollen |
+| [docs/FEEDBACK-OPVOLGING.md](docs/FEEDBACK-OPVOLGING.md) | Nikki's testfeedback en wat ermee gebeurde |
+| [docs/MEASUREMENTS.md](docs/MEASUREMENTS.md) | Meetprotocol |
 
-## Voor Nikki
+## Toegang
 
-Open [de HTML-handleiding](concept/start-hier-nikki.html) vanuit een gedownloade projectmap. De boetiek en het invoerscherm zijn uitsluitend oefenprototypes. Behoud van alle vijf stijlen is onderdeel van de browsercontrole. De uiteindelijke keuze voor Airtable of alleen een winkelplatform staat opnieuw open.
-
-## Begin hier
-
-1. [Projectbrief](docs/PROJECT.md): ervaring, scope, open keuzes.
-2. [Architectuur](docs/ARCHITECTURE.md): eigenaarschap van gegevens, publicatie, unieke voorraad.
-3. [Airtable en meetprotocol](docs/DATA-MODEL.md): velden, kwaliteit en dagelijkse invoer.
-4. [Uitvoeringsplan](docs/PLAN.md): bouwvolgorde en acceptatiecriteria.
-5. [Samenwerking](docs/COLLABORATION.md): hoe Codex en Claude veilig bijdragen.
-6. [Toegang en vervolg](docs/ACCESS.md): bewezen verbindingen versus ontbrekende stappen.
-7. [Verkoopconcept](docs/CONCEPT.md): brainstorm over pasprofiel, matching en meldingen.
-8. [Voortgang](docs/STATUS.md): gecontroleerde stand en logboek.
-9. [Websiteskelet](concept/README.md): klikbaar HTML-concept en werken in Gemini.
-
-## Lokaal controleren
-
-Benodigd: Git en Node.js 24. Er zijn in deze documentatiefase geen externe packages nodig.
-
-```powershell
-node scripts/check-project.mjs
-git status --short
-```
-
-De controle leest JSON, controleert lokale documentlinks en de tabelrelaties, en controleert dat de voorbeeldconfiguratie geen ingevulde sleutels bevat. Het is geen volledige secretscanner en geen webshoptest. De GitHub-workflow voert dezelfde controle uit zodra de bestanden op GitHub staan.
-
-## Voorgestelde techniek
-
-Airtable voor invoer en redactie; een kleine server-side synchronisatieservice; Shopify als voorgestelde beheerder van checkout, orders en verkoopvoorraad; een maatwerk storefront met Next.js/TypeScript als de gewenste ervaring dat rechtvaardigt. Een Shopify-theme blijft het eenvoudiger alternatief. Platform en hosting zijn nog geen afgesloten diensten of definitieve besluiten.
-
-Productinformatie en besluiten horen in deze repository. Voorraadgegevens horen in Airtable. Klant- en betaalgegevens horen in het winkelplatform. Chatgeschiedenis is context, geen vervanging van deze bronnen.
-
+- **Code:** GitHub, privé (`martijnungerer-dot/NIkki-s-Vintage`). Werk via eigen branches en PR's. Branchregels worden op dit account niet afgedwongen; Martijn beslist over merges.
+- **Agents:**
+  - Claude en Codex werken in hun eigen omgeving en lezen het project via GitHub.
+  - Supabase gaat via de connectors of sleutels die Martijn per omgeving instelt.
+  - Een sleutel van Martijn is beperkt: logboek lezen, migraties en Edge Functions; geen API-sleutels of betalingen.
+- **Lokaal:** Node.js 24, `npm ci`, `npm run build`, `npm test`, `npm run test:browser`, `npm run check`.

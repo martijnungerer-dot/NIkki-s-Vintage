@@ -1,8 +1,6 @@
-# Livegang: smaakprofiel en AI-volgorde
+# Livegang: serverfuncties uitrollen
 
-Stappenlijst voor Martijn om de serverfunctie `personalise` live te zetten en te controleren. Vastgelegd op 11 november 2026. Achtergrond: [SMAAKPROFIEL.md](SMAAKPROFIEL.md). Algemene Supabase-uitleg: [SUPABASE-START.md](SUPABASE-START.md), stap 6.
-
-**Stand nu:** de code staat op `main`. Cloudflare bouwt `main` automatisch naar de website. Niet gecontroleerd vanuit de agentomgeving: het netwerk daar laat de website en Supabase niet toe. De migratie en de serverfunctie zijn nog **niet** uitgerold, en Gemini is nog niet aangesloten. Tot die tijd gebruikt de winkel de lokale volgorde. Zonder smaakprofiel ("Mijn smaak", PR #27 van Codex) verandert er voor bezoekers sowieso niets.
+Uitrollen en controleren van de serverfuncties. Sleutels en beheerders: [SUPABASE-START.md](SUPABASE-START.md). De smaakfunctie `personalise` is live sinds 14 november 2026; de secties hieronder blijven als naslag voor een nieuwe uitrol.
 
 ## 1. Gemini-sleutel en budget
 

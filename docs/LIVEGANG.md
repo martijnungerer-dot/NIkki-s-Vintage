@@ -157,7 +157,7 @@ Terugdraaien: de vorige versie van `analyse` opnieuw uitrollen kan altijd. De mi
 
 ## Haakjes-intake uitrollen
 
-Voor het scherm **Haakjes** ([haakjes-intake/README.md](haakjes-intake/README.md)). **Niet vanuit de agentomgeving uitgerold; live niet getest.** Het scherm staat na merge meteen live voor beheerders, maar werkt pas na stap 1 tot en met 3. Tot die tijd meldt het dat meekijken niet is ingesteld en dat opslaan nog niet kan; Nieuw stuk blijft gewoon werken. De veiligste volgorde is daarom: eerst stap 1 tot en met 3, dan mergen.
+Voor het scherm **Haakjes** ([haakjes-intake/README.md](haakjes-intake/README.md)). **Uitgerold op 14 december 2026** (stap 1 en 2, vanuit de agentomgeving; zie [STATUS.md](STATUS.md)); nog niet getest met een echte inlog. Het scherm staat na merge meteen live voor beheerders, maar werkt pas na stap 1 tot en met 3. Tot die tijd meldt het dat meekijken niet is ingesteld en dat opslaan nog niet kan; Nieuw stuk blijft gewoon werken. De veiligste volgorde is daarom: eerst stap 1 tot en met 3, dan mergen.
 
 1. **Database:** `npx supabase migration list --linked` en daarna `npx supabase db push --remote`. Voegt alleen `20261213090000_garment_hooks.sql` toe: drie nieuwe tabellen (alleen beheerders), de kolom `garment_private.field_origins`, de opslagfunctie `save_garment_with_hooks` en twee daglimieten. Bestaande stukken en functies veranderen niet. (Zie hierboven voor de eerdere afwijking in de migratiegeschiedenis.)
 2. **Functies:** `npx supabase functions deploy regisseur` en `npx supabase functions deploy haakje`. Beide controleren zelf login en beheerrechten (`verify_jwt = false` in `supabase/config.toml`, zoals `analyse`).

@@ -13,13 +13,17 @@ const LIST_KEYS=['materiaal','model','kleur','lengte','pasvorm','periode','bonts
 const BONT=['Ja','Alleen kraag of rand','Nee'];
 // The fields the regisseur may say it doubts; the screen marks those (docs/AI-SAMENWERKING.md).
 export const DOUBT=['bont',...TEXT_FIELDS];
+// A possibly protected or banned species: the screen shows a fixed, reviewed text for each kind;
+// the model only says which kind, never the legal text itself.
+export const SPECIES_ALERTS=['geen','honden-kattenbont','cites'];
 const N={type:['string','null']};
-export const RESULT_SCHEMA={type:'object',additionalProperties:false,required:['soort','velden','twijfel','haakjes','fotos','waarschuwingen'],properties:{
+export const RESULT_SCHEMA={type:'object',additionalProperties:false,required:['soort','velden','twijfel','soortmelding','haakjes','fotos','waarschuwingen'],properties:{
   soort:{type:'string'},
   velden:{type:'object',additionalProperties:false,required:['bont',...TEXT_FIELDS,'bijzonderheden','titel','beschrijving'],properties:{
     bont:{type:['string','null'],enum:[...BONT,null]},...Object.fromEntries(TEXT_FIELDS.map(k=>[k,N])),
     bijzonderheden:{type:'array',items:{type:'string'}},titel:N,beschrijving:N}},
   twijfel:{type:'array',items:{type:'string',enum:DOUBT}},
+  soortmelding:{type:'string',enum:SPECIES_ALERTS},
   haakjes:{type:'array',items:{type:'object',additionalProperties:false,required:['foto','x','y','naam','waarde','categorie'],properties:{
     foto:{type:'integer'},x:{type:'integer'},y:{type:'integer'},naam:{type:'string'},waarde:{type:'string'},categorie:{type:'string',enum:CATEGORIES}}}},
   fotos:{type:'array',items:{type:'object',additionalProperties:false,required:['nr','rol'],properties:{nr:{type:'integer'},rol:{type:'string',enum:ROLES}}}},
@@ -33,7 +37,7 @@ export const prompt=provider=>`Je bent de regisseur bij het invoeren van één v
 Je doet twee dingen in één keer.
 1. Haakjes. Wijs 4 tot 10 onderdelen aan die voor een koper of voor de controle van belang zijn: kraag, sluiting (rits, knopen), zakken, manchetten, voering, label, model of lengte, en zichtbare schade (vlek, kale plek, reparatie, ontbrekende knoop). Elk haakje krijgt het nummer van de foto (1, 2, … in de volgorde waarin je ze krijgt), een punt precies óp het onderdeel, een naam van één tot drie woorden, een korte waarde van hooguit acht woorden en een categorie (materiaal, hardware, schade, label, constructie of overig). ${POINTS[provider]} Zet een onderdeel één keer, op de foto waar het het best te zien is. Zet geen haakje op iets wat je niet ziet.
 2. Velden. Vul voor bont (Ja, Alleen kraag of rand, of Nee), materiaal, bontsoort, model, kleur, lengte, pasvorm en periode je beste inschatting in op basis van wat zichtbaar is; null als je echt niets kunt zien. Zet in twijfel de velden die je wel invulde maar waarover je twijfelt. Kies bij voorkeur letterlijk een waarde uit de meegegeven keuzelijsten; past niets, geef dan een korte eigen waarde. Zet in merk een naam die leesbaar op een label of ritslipje staat; herken je een merk zonder leesbaar label, vul het dan in en zet merk in twijfel. Zet stijlkenmerken en zichtbare gebreken als korte woorden in bijzonderheden. Schrijf een korte titel en een beschrijving van twee tot vier zinnen voor de boetiek, zonder merk, herkomst, echtheid of prijs. Zet in soort wat voor kledingstuk het is (bijvoorbeeld bontjas, leren jack). Geef elke foto een rol.
-Nikki past aan wat niet klopt. Doe geen uitspraak over echtheid of waarde. Mogelijk honden- of kattenbont of een beschermde soort: zet dat in waarschuwingen. Geen prijs en geen maten.`;
+Nikki past aan wat niet klopt. Doe geen uitspraak over echtheid of waarde. Lijkt het bont mogelijk van hond of kat, zet soortmelding op honden-kattenbont; lijkt het van een beschermde soort zoals luipaard, jaguar, ocelot of tijger, zet cites; anders geen. Geen prijs en geen maten.`;
 export function cleanLists(raw){
   if(!raw||typeof raw!=='object'||Array.isArray(raw))return null;
   const out={};
@@ -82,7 +86,8 @@ export function normalizeResult(raw,{count,provider,sizes=[]}){
   const fotos=(Array.isArray(raw.fotos)?raw.fotos:[]).filter(f=>f&&Number.isInteger(f.nr)&&f.nr>=1&&f.nr<=count).slice(0,count).map(f=>({nr:f.nr,rol:ROLES.includes(f.rol)?f.rol:'Overig'}));
   const waarschuwingen=(Array.isArray(raw.waarschuwingen)?raw.waarschuwingen:[]).map(x=>clean(x,300)).filter(Boolean).slice(0,5);
   const twijfel=[...new Set((Array.isArray(raw.twijfel)?raw.twijfel:[]).filter(k=>DOUBT.includes(k)&&velden[k]))];
-  return {soort:clean(raw.soort,40),velden,twijfel,haakjes,fotos,waarschuwingen};
+  const soortmelding=SPECIES_ALERTS.includes(raw.soortmelding)?raw.soortmelding:'geen';
+  return {soort:clean(raw.soort,40),velden,twijfel,soortmelding,haakjes,fotos,waarschuwingen};
 }
 export function createHandler({env,fetcher,Anthropic=null,log=message=>console.warn(message),now=()=>Date.now()}){
   const models=createModels({env,fetcher,Anthropic});

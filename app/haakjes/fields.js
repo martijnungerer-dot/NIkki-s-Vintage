@@ -28,6 +28,13 @@
   ];
   var BY = {}; DEFS.forEach(function (d) { BY[d.key] = d; });
   // De velden waarover de regisseur twijfel kan melden (zelfde lijst als supabase/functions/regisseur).
+  // Vaste teksten bij een mogelijk beschermde of verboden soort (docs/AI-SAMENWERKING.md, grens 4). De
+  // melding blokkeert niets; wanneer hij te zien was en dat Nikki doorging, gaat mee in het AI-verslag.
+  // Geen juridisch advies: deze teksten laat Martijn vóór de lancering nakijken.
+  var MELDINGEN = {
+    'honden-kattenbont': 'Dit bont lijkt mogelijk van hond of kat. De EU verbiedt de handel in honden- en kattenbont, voor zover bekend ook voor vintage. Verkopen kan een boete en inbeslagname opleveren. Twijfel je, laat het eerst nakijken.',
+    cites: 'Dit bont lijkt mogelijk van een beschermde soort (CITES, zoals luipaard of ocelot). In de EU mag zo’n stuk zonder certificaat alleen verkocht worden als het van vóór 1947 is. Verkopen zonder kan een boete en inbeslagname opleveren. Twijfel je, laat het eerst nakijken.'
+  };
   var TWIJFEL = ['bont', 'materiaal', 'bontsoort', 'model', 'kleur', 'lengte', 'pasvorm', 'periode', 'merk'];
   // De namen die de serverfuncties gebruiken voor de maten (supabase/functions/haakje).
   var CM = { borst: 'chest', schouder: 'shoulder', mouw: 'sleeve', ruglengte: 'length' };
@@ -106,5 +113,5 @@
   // Het onderwerp voor de serverfunctie: de maten heten daar borst, schouder, mouw en ruglengte.
   function topic(key) { var name = key; Object.keys(CM).forEach(function (k) { if (CM[k] === key) name = k; }); return name; }
   root.GSFHaakjes = root.GSFHaakjes || {};
-  root.GSFHaakjes.fields = { DEFS: DEFS, BY: BY, has: has, active: active, options: options, title: title, missing: missing, parse: parse, show: show, fromRegisseur: fromRegisseur, fromTalk: fromTalk, answers: answers, topic: topic };
+  root.GSFHaakjes.fields = { DEFS: DEFS, BY: BY, has: has, active: active, options: options, title: title, missing: missing, parse: parse, show: show, fromRegisseur: fromRegisseur, fromTalk: fromTalk, answers: answers, topic: topic, MELDINGEN: MELDINGEN };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -10,7 +10,7 @@ import {geminiSchema,seenSize,providerOf} from '../supabase/functions/_shared/mo
 const user='11111111-1111-4111-8111-111111111111';
 const jpeg=Buffer.concat([Buffer.from([0xff,0xd8,0xff,0xe0]),Buffer.alloc(8)]).toString('base64');
 const image={mimeType:'image/jpeg',data:jpeg};
-const hooksAnswer={soort:'bontjas',velden:{bont:'Ja',materiaal:'Bont',bontsoort:'Nerts',model:'Sjaalkraag',kleur:'Bruin',lengte:'Knielang',pasvorm:null,periode:null,merk:null,bijzonderheden:['Zakken'],titel:'Knielange jas',beschrijving:'Een jas.'},twijfel:['bontsoort','merk','onzin'],
+const hooksAnswer={soort:'bontjas',velden:{bont:'Ja',materiaal:'Bont',bontsoort:'Nerts',model:'Sjaalkraag',kleur:'Bruin',lengte:'Knielang',pasvorm:null,periode:null,merk:null,bijzonderheden:['Zakken'],titel:'Knielange jas',beschrijving:'Een jas.'},twijfel:['bontsoort','merk','onzin'],soortmelding:'cites',
   haakjes:[{foto:1,x:300,y:108,naam:'Bontkraag',waarde:'Shawlkraag',categorie:'materiaal'}],fotos:[{nr:1,rol:'Voorkant'}],waarschuwingen:[]};
 const talkAnswer={antwoord:'Dat lijkt op nerts. Voelt het haar kort en glad?',bevinding:null,waarde:null,velden:{bont:null,materiaal:null,bontsoort:null,model:null,kleur:null,lengte:null,pasvorm:null,periode:null,merk:null,bijzonderheden:[],titel:null,beschrijving:null,prijs:null,borst:null,schouder:null,mouw:null,ruglengte:null}};
 function setup(create,{staff=true,auth=true,quota=true,gemini=hooksAnswer,geminiStatus=200,claude=talkAnswer,claudeStatus=200,env={}}={}){
@@ -55,7 +55,7 @@ test('the regisseur returns hooks as 0..1 and fields as proposals; the server ch
   assert.equal(r.status,200);
   const out=await r.json();
   assert.deepEqual(out.haakjes,[{foto:1,x:0.3,y:0.108,naam:'Bontkraag',waarde:'Shawlkraag',categorie:'materiaal'}]);
-  assert.equal(out.velden.bontsoort,'Nerts');assert.deepEqual(out.twijfel,['bontsoort'],'only filled-in known fields can be doubted');assert.equal(out.model,'gemini-test');assert.deepEqual(out.fotos,[{nr:1,rol:'Voorkant'}]);
+  assert.equal(out.velden.bontsoort,'Nerts');assert.deepEqual(out.twijfel,['bontsoort'],'only filled-in known fields can be doubted');assert.equal(out.soortmelding,'cites');assert.equal(out.model,'gemini-test');assert.deepEqual(out.fotos,[{nr:1,rol:'Voorkant'}]);
   const call=paid(s)[0];assert.ok(call.url.includes('gemini-test:generateContent'));
   assert.equal(call.opts.headers['x-goog-api-key'],'secret-gemini');
   const text=JSON.stringify(call.body);assert.ok(!text.includes('evil')&&!text.includes('gemini-ultra')&&!text.includes('script>')&&!JSON.stringify(call.body.contents).includes('prijs'));
@@ -69,6 +69,7 @@ test('points outside the photo, unknown photos, doubles and too many hooks are c
   assert.deepEqual(out.haakjes[0],{foto:1,x:0,y:1,naam:'Zoom',waarde:'x'.repeat(80),categorie:'overig'});
   assert.equal(out.haakjes.length,12);assert.ok(out.haakjes.every(h=>h.x>=0&&h.x<=1&&h.y>=0&&h.y<=1&&h.foto===1));
   assert.deepEqual(out.velden,{kleur:'Bruin',bijzonderheden:['Vlek']});assert.deepEqual(out.fotos,[{nr:1,rol:'Overig'}]);
+  assert.equal(out.soortmelding,'geen','an unknown or missing species alert becomes geen');assert.deepEqual(out.twijfel,[]);
   assert.throws(()=>normalizeHooks([], {count:1,provider:'gemini'}));
 });
 test('Claude answers in pixels of the photo as it sees it; the server turns them into 0..1',async()=>{

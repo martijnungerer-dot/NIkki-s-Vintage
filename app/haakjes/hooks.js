@@ -13,7 +13,7 @@
   }
   function line(v, max) { return String(v === undefined || v === null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max); }
   function draft(id) {
-    return { id: id || uuid(), at: Date.now(), soort: '', photos: [], hooks: [], fields: {}, origins: {}, topics: {}, corrections: [], dismissed: [], ai: null, warnings: [], twijfel: [] };
+    return { id: id || uuid(), at: Date.now(), soort: '', photos: [], hooks: [], fields: {}, origins: {}, topics: {}, corrections: [], dismissed: [], ai: null, warnings: [], twijfel: [], melding: null };
   }
   function find(d, id) { return d.hooks.filter(function (h) { return h.id === id; })[0] || null; }
   function onPhoto(d, photo) { return d.hooks.filter(function (h) { return h.photo === photo; }); }
@@ -124,8 +124,19 @@
       if (photo && !photo.roleByHand && typeof f.rol === 'string') photo.role = f.rol;
     });
     d.warnings = (Array.isArray(r.waarschuwingen) ? r.waarschuwingen : []).slice(0, 5);
+    // Een melding over de soort: blijft staan (met wanneer hij getoond is) zolang de AI dezelfde soort meldt.
+    var kind = F.MELDINGEN[r.soortmelding] ? r.soortmelding : null;
+    d.melding = !kind ? null : d.melding && d.melding.soort === kind ? d.melding : { soort: kind, getoond: null, weg: null };
     d.ai = { soort: r.soort || '', velden: r.velden || {}, haakjes: Array.isArray(r.haakjes) ? r.haakjes : [], model: r.model || '' };
     mainPhoto(d);
+  }
+  // Wat er bij opslaan mee gaat als AI-verslag (alleen beheer): het voorstel van de regisseur, en een
+  // getoonde soortmelding met wanneer Nikki hem zag, wegtikte en toch opsloeg.
+  function aiRecord(d, now) {
+    if (!d.ai && !d.melding) return d.ai;
+    var out = Object.assign({}, d.ai || {});
+    if (d.melding) out.soortmelding = { soort: d.melding.soort, getoond: d.melding.getoond, weg: d.melding.weg, opgeslagen: now };
+    return out;
   }
   // Eén hoofdfoto: die Nikki koos, anders de voorkant, anders de eerste foto die de boetiek in mag.
   function mainPhoto(d) {
@@ -170,5 +181,5 @@
     return { hooks: hooks, messages: messages.slice(-500), corrections: corrections.slice(-500), origins: origins };
   }
   root.GSFHaakjes.hooks = { CATEGORIES: CATEGORIES, MAX_HOOKS: MAX_HOOKS, uuid: uuid, draft: draft, find: find, onPhoto: onPhoto, add: add, edit: edit, touch: touch, remove: remove, tidy: tidy, say: say, recent: recent,
-    finding: finding, setField: setField, merge: merge, mainPhoto: mainPhoto, removePhoto: removePhoto, payload: payload };
+    finding: finding, setField: setField, merge: merge, mainPhoto: mainPhoto, removePhoto: removePhoto, payload: payload, aiRecord: aiRecord };
 })(typeof window !== 'undefined' ? window : globalThis);

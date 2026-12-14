@@ -145,3 +145,20 @@ test('the regisseur can say where it doubts; the doubt stays only on what is sti
   assert.deepEqual(d.twijfel,[],'a doubt about a field Nikki owns is not shown');
   assert.deepEqual(F.fromRegisseur({bontsoort:'Nerts'},'bontsoort').twijfel,[],'a doubt list must be a list');
 });
+
+test('a possibly protected or banned species gives a fixed warning that blocks nothing and is recorded on save',()=>{
+  const d=start();
+  H.merge(d,{...answer,soortmelding:'cites'},['p1','p2']);
+  assert.deepEqual(d.melding,{soort:'cites',getoond:null,weg:null});
+  assert.match(F.MELDINGEN.cites,/1947/);assert.match(F.MELDINGEN['honden-kattenbont'],/EU/);
+  d.melding.getoond=1000;H.merge(d,{...answer,soortmelding:'cites'},['p1','p2']);
+  assert.equal(d.melding.getoond,1000,'the same alert keeps when it was shown');
+  H.setField(d,'prijs',100,'mens');H.setField(d,'chest',54,'mens');H.setField(d,'length',90,'mens');
+  assert.deepEqual(F.missing(d.fields,d.photos),[],'the alert never adds a required step');
+  d.melding.weg=2000;
+  const ai=H.aiRecord(d,3000);
+  assert.deepEqual(ai.soortmelding,{soort:'cites',getoond:1000,weg:2000,opgeslagen:3000});
+  assert.equal(ai.soort,'jas','the regisseur record stays');
+  H.merge(d,{...answer,soortmelding:'onzin'},['p1','p2']);assert.equal(d.melding,null);
+  assert.equal(H.aiRecord(d,4000).soortmelding,undefined);
+});

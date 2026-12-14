@@ -6,7 +6,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const {fixture}=require('./admin-fixture.cjs');
 const out='test-results/haakjes';
-const answer={soort:'jas',model:'test-regisseur',waarschuwingen:[],twijfel:['bontsoort'],
+const answer={soort:'jas',model:'test-regisseur',waarschuwingen:[],twijfel:['bontsoort'],soortmelding:'cites',
   velden:{bont:'Alleen kraag of rand',materiaal:'Leer',bontsoort:'Vos',model:'Autojas',kleur:'Bruin',lengte:'Lang',titel:'Lange leren jas',beschrijving:'Een lange leren jas met knopen.',bijzonderheden:['Ceintuur']},
   haakjes:[{foto:1,x:0.5,y:0.2,naam:'Kraag',waarde:'Bont',categorie:'materiaal'},{foto:1,x:0.54,y:0.54,naam:'Knopen',waarde:'Drie stuks',categorie:'hardware'},{foto:1,x:0.3,y:0.82,naam:'Zoom',waarde:'',categorie:'constructie'},{foto:2,x:0.5,y:0.5,naam:'Label',waarde:'',categorie:'label'}],
   fotos:[{nr:1,rol:'Voorkant'},{nr:2,rol:'Label'}]};
@@ -72,6 +72,11 @@ async function sizes(h,label){
       assert.equal(await h.locator('.pill[data-field=bontsoort] .twijfel').textContent(),'?');
       assert.equal(await h.locator('.pill[data-field=kleur]').getAttribute('data-twijfel'),'false');
       await h.locator('#pills').screenshot({path:`${out}/gegevens-${width}.png`});
+      // A possibly protected species: a fixed text with the possible consequences, closable with a 44 px icon, blocking nothing.
+      assert.equal(await h.locator('#note').getAttribute('data-kind'),'melding');assert.match(await h.locator('#note').textContent(),/1947/);
+      const shut=await h.locator('#melding-weg').boundingBox();assert.ok(shut.width>=44&&shut.height>=44);
+      await h.locator('#note').evaluate(e=>e.scrollIntoView({block:'center'}));await h.locator('#note').screenshot({path:`${out}/melding-${width}.png`});
+      await h.locator('#melding-weg').click();assert.equal(await h.locator('#note[data-kind=melding]').count(),0);
       assert.equal(await h.locator('.pill[data-field=kleur]').getAttribute('data-state'),'ai');
       assert.equal(await h.locator('#name').textContent(),'Lange leren jas');assert.equal(await h.locator('#save').getAttribute('data-ready'),'false');
       await page.screenshot({path:`${out}/voorstel-${width}.png`,fullPage:false});await sizes(h,'proposal '+width);
@@ -158,6 +163,8 @@ async function sizes(h,label){
       assert.deepEqual(saved.p_hooks.corrections.map(c=>c.kind).sort(),['bevinding','toegevoegd','veld','verwijderd','waarde']);
       assert.equal(saved.p_hooks.origins.kleur,'mens');assert.equal(saved.p_hooks.origins.materiaal,'ai');assert.equal(saved.p_hooks.origins.bontsoort,'mens');
       assert.equal(saved.p_ai.model,'test-regisseur');
+      // The shown species alert is recorded with the piece, staff only: when shown, closed and saved anyway.
+      assert.equal(saved.p_ai.soortmelding.soort,'cites');for(const k of ['getoond','weg','opgeslagen'])assert.equal(typeof saved.p_ai.soortmelding[k],'number',k);
       // The draft is gone from this device and the screen is empty for the next piece.
       await page.frameLocator('#haakjes').locator('#pick').waitFor({state:'attached'});
       assert.equal(await page.evaluate(()=>document.getElementById('haakjes').contentWindow.NikkiHaakjes.draftCount()),0);

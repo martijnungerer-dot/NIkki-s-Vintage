@@ -19,6 +19,9 @@ Korte logboekregels, nieuwste bovenaan. Alleen gecontroleerde feiten; plannen st
 - Haakjes-intake: de regisseur geeft `soortmelding` (`geen`, `honden-kattenbont` of `cites`). Het scherm toont een vaste tekst met de mogelijke gevolgen. Die blokkeert niets en wordt bij opslaan vastgelegd in het AI-verslag (alleen beheer). Geen migratie.
 - Gecontroleerd: `npm test` 138/138, `tests/haakjes-browser.cjs` op 390 en 320 px.
 
+### 14 december 2026 — twijfel als "vermoedelijk" in de winkel (PR)
+- Review van Codex op de gemergede PR #78: een bontsoort met twijfel kwam als feit in de winkel. Nu wordt een bontsoort, merk of periode met twijfel "Vermoedelijk …". Een titel van de AI met zo'n soort wordt opnieuw samengesteld, zonder de soort. De regisseur noemt in titel en beschrijving geen soort of periode waarover hij twijfelt.
+
 ### 14 december 2026 — bontsoort als gewoon voorstel (PR, niet uitgerold)
 - Haakjes-intake: de regisseur vult de bontsoort in zoals de andere velden en geeft een lijst `twijfel`; die velden krijgen een vraagteken. Merk mag hij invullen zonder leesbaar label, met twijfel. `supabase/functions/regisseur` gewijzigd, nog niet uitgerold (de haakjesfuncties staan nog niet live).
 - Gecontroleerd: `npm test` 137/137 (3 nieuwe of aangepaste tests falen op de oude code), `tests/haakjes-browser.cjs` op 390 en 320 px.

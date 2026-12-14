@@ -188,3 +188,15 @@ test('measurements in any unit, with margin and certainty kept for staff only (A
   assert.equal(H.talkField(d,'length',92,{marge:null,zekerheid:null,bron:'nikki'}),true);assert.equal(d.origins.length,'mens');
   assert.equal(d.maten.chest,undefined,'Nikki\'s own number has no margin from the AI');assert.equal(H.aiRecord(d,1).maten.chest,undefined);
 });
+
+test('a doubtful species, brand or period reaches the boutique only as "Vermoedelijk …", never in a composed title (Codex review #78)',()=>{
+  const fields={bont:'Ja',materiaal:'Bont',bontsoort:'Vos',lengte:'Lang',merk:'Dior',periode:'Jaren 70',titel:'Lange vossenjas',prijs:100,chest:54,length:90};
+  const origins={bont:'ai',materiaal:'ai',bontsoort:'ai',lengte:'ai',merk:'ai',periode:'ai',titel:'ai'};
+  const sure=F.answers(fields,[],origins);
+  assert.equal(sure.bontsoort,'Vos');assert.equal(sure.titel,'Lange vossenjas');
+  const unsure=F.answers(fields,['bontsoort','merk'],origins);
+  assert.equal(unsure.bontsoort,'Vermoedelijk vos');assert.equal(unsure.merk,'Vermoedelijk dior');assert.equal(unsure.periode,'Jaren 70');
+  assert.equal(unsure.titel,'Lange jas','the AI title with the doubtful species is composed again without it');
+  assert.equal(I.product(unsure,'x',[]).species,'Vermoedelijk vos');
+  assert.equal(F.answers(fields,['bontsoort'],{...origins,titel:'mens'}).titel,'Lange vossenjas','Nikki\'s own title stays');
+});

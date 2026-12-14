@@ -40,10 +40,14 @@
       var next = line(change[key], key === 'naam' ? MAX_NAME : MAX_VALUE);
       if (next === hook[key]) return;
       hook[key] = next; hook.herkomst = 'mens';
+      // Een nieuwe naam kan een ander onderdeel zijn: dat volgt dan uit de naam.
+      if (key === 'naam') delete hook.onderdeel;
       if (hook.ai) { var b = {}, a = {}; b[key] = hook.ai[key]; a[key] = next; correct(d, id, key === 'naam' ? 'hernoemd' : 'waarde', b, a); }
     });
     return hook;
   }
+  // Het onderdeel dat de specialist vaststelde (knopen, voering, …). Verandert de herkomst niet.
+  function setPart(d, id, part) { var hook = find(d, id); if (hook && typeof part === 'string' && part.trim()) hook.onderdeel = line(part, 40).toLowerCase(); return hook; }
   // Een gesprek openen maakt het haakje van Nikki: ze heeft ernaar gekeken.
   function touch(d, id) { var hook = find(d, id); if (hook) hook.herkomst = 'mens'; return hook; }
   function remove(d, id) {
@@ -120,7 +124,7 @@
       if (d.dismissed.some(function (x) { return x.photo === photo && (x.naam === lower || close(x, next)); })) return;
       if (d.hooks.some(function (x) { return x.photo === photo && (close(x, next) || x.naam.toLowerCase() === lower); })) return;
       d.hooks.push({ id: uuid(), addId: null, photo: photo, x: next.x, y: next.y, naam: next.naam, waarde: next.waarde, categorie: CATEGORIES.indexOf(h.categorie) >= 0 ? h.categorie : 'overig',
-        herkomst: 'ai', bevinding: '', ai: { naam: next.naam, waarde: next.waarde, x: next.x, y: next.y }, berichten: [] });
+        onderdeel: line(h.onderdeel, 40).toLowerCase(), herkomst: 'ai', bevinding: '', ai: { naam: next.naam, waarde: next.waarde, x: next.x, y: next.y }, berichten: [] });
     });
     (Array.isArray(r.fotos) ? r.fotos : []).forEach(function (f) {
       var photo = d.photos.filter(function (p) { return p.id === photoIds[f.nr - 1]; })[0];
@@ -185,6 +189,8 @@
       if (!h.naam || index[h.photo] === undefined || hooks.length >= MAX_HOOKS) return;
       ids[h.id] = true;
       var out = { id: h.id, photoIndex: index[h.photo], x: round4(h.x), y: round4(h.y), label: h.naam.slice(0, MAX_NAME), value: h.waarde.slice(0, MAX_VALUE), category: CATEGORIES.indexOf(h.categorie) >= 0 ? h.categorie : 'overig', origin: h.herkomst === 'mens' ? 'mens' : 'ai' };
+      // Het onderdeel (knopen, voering, …) voor de kennisbank per onderdeel; zonder: de naam.
+      var part = (h.onderdeel || h.naam).toLowerCase().trim().slice(0, 40).trim(); if (part) out.part = part;
       if (h.bevinding) out.finding = h.bevinding.slice(0, 1000);
       if (h.ai) out.ai = h.ai;
       hooks.push(out);
@@ -204,5 +210,5 @@
     return { hooks: hooks, messages: messages.slice(-500), corrections: corrections.slice(-500), origins: origins };
   }
   root.GSFHaakjes.hooks = { CATEGORIES: CATEGORIES, MAX_HOOKS: MAX_HOOKS, uuid: uuid, draft: draft, find: find, onPhoto: onPhoto, add: add, edit: edit, touch: touch, remove: remove, tidy: tidy, say: say, recent: recent,
-    finding: finding, setField: setField, merge: merge, mainPhoto: mainPhoto, removePhoto: removePhoto, payload: payload, aiRecord: aiRecord, measure: measure, talkField: talkField };
+    finding: finding, setPart: setPart, setField: setField, merge: merge, mainPhoto: mainPhoto, removePhoto: removePhoto, payload: payload, aiRecord: aiRecord, measure: measure, talkField: talkField };
 })(typeof window !== 'undefined' ? window : globalThis);

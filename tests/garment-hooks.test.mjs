@@ -113,3 +113,16 @@ test('the daily limits are per function and server only',async()=>{
     });
   }finally{await db.close();}
 });
+test('every hook keeps its part (knopen, voering, …); older hooks without a part still save, an odd part is left out',async()=>{
+  const {db,as,save}=await database();
+  try{
+    const extra=hooks();extra.hooks[0].part='  Knopen ';extra.hooks[1].part=42;
+    await as('authenticated',staff,async()=>{await save(extra);});
+    const parts=Object.fromEntries((await db.query('select id,part from public.garment_hooks')).rows.map(r=>[r.id,r.part]));
+    assert.equal(parts[h1],'knopen');assert.equal(parts[h2],null,'not text: no part, but the hook is kept');
+    const long=hooks();long.hooks[0].part='x'.repeat(41);delete long.hooks[1].part;
+    await as('authenticated',staff,async()=>{await save(long,1);});
+    assert.equal((await db.query('select part from public.garment_hooks where id=$1',[h1])).rows[0].part,null);
+    await assert.rejects(()=>db.query("update public.garment_hooks set part='Knopen' where id=$1",[h1]),/hook_part/);
+  }finally{await db.close();}
+});

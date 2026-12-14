@@ -21,8 +21,16 @@ Guaranteed Secondhand Fur (GSF): een webshop voor unieke vintage jassen van bont
 - Begin met de nieuwste `main` en werk op een eigen branch. Eén agent per checkout. Bewerk geen bestanden waar een andere agent tegelijk aan werkt, en behoud werk van anderen. Geen force-push of destructieve resets.
 - Kleine, samenhangende PR's met doel, checks, beperkingen en overdracht. Een PR is af als de volgende agent hem kan oppakken zonder de chat te lezen. Documenteer contract- en schemawijzigingen.
 - **Checks (Node.js 24):** `npm run build`, `npm test`, `npm run test:browser`, `npm run check`. Tests gebruiken nagebootste diensten; meld apart wat live niet getest is. Voeg bij functionele wijzigingen tests toe voor publiek/privé, unieke voorraad, herhaalbaarheid en foutafhandeling. Geen tests die alleen documenttekst herhalen. CI krijgt geen productiesleutels.
-- **Merge:** Martijn beslist, tenzij hij een concrete taak autoriseert. Een agent mag een kleine PR zelf mergen als alle CI-checks groen zijn, er relevante tests bij zitten en de PR binnen "Dagelijkse controle" valt.
-- **Productie:** schrijfacties in productie, uitrollen, publicatie en betalingen alleen binnen de expliciete taak. Routinematige lokale wijzigingen en controles mogen zonder nieuwe vraag.
+- **Merge en uitrol** (Martijn, 14 december 2026). Martijn beslist alleen bij mogelijke schade of een merkbare verandering voor gebruikers.
+  - **Zelf mergen en uitrollen, achteraf melden,** binnen een taak van Martijn:
+    - alle CI-checks groen;
+    - een review van Codex zonder open punten;
+    - relevante tests erbij;
+    - alleen toevoegend: een nieuwe tabel, kolom, functie of opdracht;
+    - niets wat Nikki of bezoekers anders zien.
+  - **Voorleggen met een schermafbeelding:** alles wat Nikki of bezoekers anders zien, en alles wat data kan weghalen of veranderen.
+  - Uitrollen gaat met de Supabase-beheersleutel van de omgeving. Database-aanpassingen gaan alleen via `scripts/apply-migration.mjs`, functies via `supabase functions deploy`.
+- **Productie:** schrijfacties in productie, publicatie en betalingen alleen binnen de expliciete taak; uitrollen volgens de regel hierboven. Routinematige lokale wijzigingen en controles mogen zonder nieuwe vraag.
 - **Codex-review:** vraag een review met de opmerking "@codex review" op de PR.
 
 ## De winkel

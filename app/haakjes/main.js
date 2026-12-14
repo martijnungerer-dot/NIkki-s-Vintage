@@ -160,7 +160,7 @@
     if (text) H.say(list, 'mens', text);
     ui.talking = true; ui.talkError = ''; ui.gezet = ''; keep(); renderAll();
     var control = talkAbort = new AbortController();
-    var subject = hook ? { soort: 'haakje', naam: hook.naam || 'Haakje', waarde: hook.waarde, categorie: hook.categorie, herkomst: hook.ai ? 'ai' : 'mens' } : { soort: 'veld', veld: F.topic(ref) };
+    var subject = hook ? { soort: 'haakje', naam: hook.naam || 'Haakje', waarde: hook.waarde, categorie: hook.categorie, onderdeel: hook.onderdeel || '', herkomst: hook.ai ? 'ai' : 'mens' } : { soort: 'veld', veld: F.topic(ref) };
     Promise.resolve(hook ? cropOf(hook).catch(function () { return null; }) : null).then(function (crop) {
       return app().talk({ onderwerp: subject, uitsnede: crop, stuk: piece(), berichten: H.recent(list), lists: lists() }, control.signal);
     }).then(function (answer) {
@@ -171,7 +171,7 @@
         if (!H.talkField(d, k, got[k], sizes[k])) return;
         set.push(F.BY[k].label + ' ' + F.show(k, got[k]) + (sizes[k] && sizes[k].marge ? ' ±' + String(sizes[k].marge).replace('.', ',') : ''));
       });
-      if (hook) { if (answer.bevinding) H.finding(d, ref, answer.bevinding); if (answer.waarde) H.edit(d, ref, { waarde: answer.waarde }); }
+      if (hook) { H.setPart(d, ref, answer.onderdeel); if (answer.bevinding) H.finding(d, ref, answer.bevinding); if (answer.waarde) H.edit(d, ref, { waarde: answer.waarde }); }
       ui.gezet = set.length ? 'Ingevuld: ' + set.join(', ') : '';
     }).catch(function (error) {
       if (gen !== generation || control.signal.aborted) return;

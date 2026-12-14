@@ -49,8 +49,24 @@ async function fixture(width = 390, options = {}) {
     }
     if(url.pathname==='/rest/v1/garment_private')return json([]);
     if(url.pathname==='/functions/v1/analyse')return json({titel:'Korte leren jas',beschrijving:'',controleer:{titel:['leren']},bont:{waarde:'Nee',zekerheid:'middel',waarom:''},materiaal:{waarde:'Leer',zekerheid:'middel',waarom:'Glans'},bijzonderheden:{waarde:['Bontkraag'],zekerheid:'hoog',waarom:'Zichtbaar'},waarschuwingen:['Let op: controleer de bontsoort.'],fotos:[{nr:1,rol:'Voorkant',bruikbaar:true}]});
-    if(url.pathname.startsWith('/storage/v1/object/garment-photos/')&&req.method()==='POST')return json({Key:url.pathname});
+    if(url.pathname.startsWith('/storage/v1/object/garment-photos/')&&req.method()==='POST'){(state.uploads=state.uploads||[]).push({path:url.pathname,type:req.headers()['content-type'],bytes:req.postDataBuffer()?.length||0});return json({Key:url.pathname});}
     if(url.pathname==='/rest/v1/rpc/save_garment_with_private'){const b=req.postDataJSON();state.saved=b;return json({...state.rows[0],data:b.p_data,version:state.rows[0].version+1});}
+    // Haakjes-intake: the regisseur and the conversation answer what the test gives; saving keeps the whole call.
+    if(url.pathname==='/functions/v1/regisseur'){
+      state.regisseurCalls=(state.regisseurCalls||0)+1;
+      if(state.regisseurHold)await state.regisseurHold;
+      const answer=state.regisseur?state.regisseur(body):{soort:'',velden:{},haakjes:[],fotos:[],waarschuwingen:[],model:'test'};
+      return answer.error?json({error:answer.error},answer.status||502):json(answer);
+    }
+    if(url.pathname==='/functions/v1/haakje'){
+      const answer=state.talk?state.talk(body):{antwoord:'Dat weet ik niet.',velden:{},model:'test'};
+      return answer.error?json({error:answer.error},answer.status||502):json(answer);
+    }
+    if(url.pathname==='/rest/v1/rpc/save_garment_with_hooks'){
+      if(state.noHooksTable)return json({code:'PGRST202'},404);
+      state.savedHooks=body;const row={id:body.p_id,display_id:2,status:'published',version:body.p_version+1,data:body.p_data};
+      state.rows.unshift(row);return json(row);
+    }
     if(url.pathname==='/rest/v1/garment_sales')return state.noSalesTable?json({code:'42P01'},404):json(state.sales||[]);
     if(url.pathname==='/rest/v1/rpc/mark_garment_sold_with_price'){
       const row=state.rows.find(r=>r.id===body.p_id);state.soldCalls=(state.soldCalls||0)+1;

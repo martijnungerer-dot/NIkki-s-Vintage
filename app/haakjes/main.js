@@ -1,0 +1,478 @@
+// Haakjes-intake: het scherm. De foto staat groot in beeld, de AI (de regisseur) zet zodra er foto's zijn
+// vanzelf haakjes en vult in wat hij kan zien, Nikki past aan. Een tik op een haakje of een gegeven opent het
+// op één vaste plek onder de foto; daar kan ze ook een gesprek beginnen (de specialist, alleen op verzoek).
+// Er is geen bevestigingsstap: opslaan kan zodra er niets meer nodig is. Alles blijft als concept op dit
+// toestel tot ze opslaat; dan gaat het in één keer naar de server.
+(function () {
+  var I = window.GSFIntake, G = window.GSFHaakjes, L = G.layout, F = G.fields, H = G.hooks, store = G.store;
+  var app = function () { return window.parent.NikkiApp; };
+  var $ = function (id) { return document.getElementById(id); };
+  var OPEN_KEY = 'gsf-haakjes-open', MAX_PHOTOS = 16, WAIT = 1200;
+  var d = H.draft(), files = new Map(), urls = new Map(), small = new Map();
+  var ui, lookTimer = 0, lookAbort = null, talkAbort = null, keepTimer = 0, photosChanged = false, generation = 0;
+  function blank() { ui = { photo: null, open: null, looking: false, lookError: '', note: '', error: '', busy: false, talking: false, talkError: '', gezet: '', cannotKeep: false }; }
+  blank();
+
+  function el(tag, cls, text, attrs) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = text;
+    if (attrs) Object.keys(attrs).forEach(function (k) { if (attrs[k] !== undefined && attrs[k] !== null) node.setAttribute(k, attrs[k]); });
+    return node;
+  }
+  function button(cls, text, attrs, click) { var b = el('button', cls, text, attrs); b.type = 'button'; if (click) b.addEventListener('click', click); return b; }
+  function learned() { try { var v = JSON.parse(localStorage.getItem('gsf-learned')); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch (e) { return {}; } }
+  // Een eigen woord van Nikki komt de volgende keer als keuze terug (dezelfde lijst als Nieuw stuk).
+  function learn(key, value) {
+    if (I.OWN.indexOf(key) < 0) return;
+    var words = learned(), list = F.options(key, words);
+    [].concat(value).forEach(function (w) { if (typeof w === 'string' && list.indexOf(w) < 0) (words[key] = words[key] || []).push(w); });
+    try { localStorage.setItem('gsf-learned', JSON.stringify(words)); } catch (e) {}
+  }
+  function lists() {
+    var words = learned(), out = {};
+    ['materiaal', 'model', 'kleur', 'lengte', 'pasvorm', 'periode', 'bontsoort', 'bijzonderheden'].forEach(function (k) { out[k] = F.options(k, words); });
+    return out;
+  }
+  function current() { return d.photos.filter(function (p) { return p.id === ui.photo; })[0] || d.photos[0] || null; }
+
+  // ---- Concept bewaren (alleen op dit toestel) ----
+  function keep(withPhotos) {
+    d.at = Date.now(); if (withPhotos) photosChanged = true;
+    clearTimeout(keepTimer); keepTimer = setTimeout(flush, 250);
+  }
+  function flush() {
+    clearTimeout(keepTimer); keepTimer = 0;
+    var id = d.id;
+    // Een concept zonder foto's is leeg: dat bewaren we niet.
+    if (!d.photos.length) return store.remove(id).catch(function () {});
+    var list = photosChanged ? d.photos.map(function (p) { return { id: p.id, file: files.get(p.id) }; }) : undefined;
+    photosChanged = false;
+    return store.put(JSON.parse(JSON.stringify(d)), list).then(function () { ui.cannotKeep = false; try { localStorage.setItem(OPEN_KEY, id); } catch (e) {} },
+      function () { ui.cannotKeep = true; if (list) photosChanged = true; });
+  }
+  function stop() {
+    generation++; clearTimeout(lookTimer);
+    if (lookAbort) lookAbort.abort(); if (talkAbort) talkAbort.abort();
+    lookAbort = talkAbort = null;
+  }
+  function fresh() {
+    stop(); urls.forEach(function (u) { URL.revokeObjectURL(u); });
+    files = new Map(); urls = new Map(); small = new Map(); d = H.draft(); blank(); photosChanged = false;
+    try { localStorage.removeItem(OPEN_KEY); } catch (e) {}
+    renderAll();
+  }
+  function load(entry) {
+    stop(); urls.forEach(function (u) { URL.revokeObjectURL(u); });
+    files = new Map(); urls = new Map(); small = new Map(); blank(); photosChanged = false;
+    d = Object.assign(H.draft(entry.id), entry.draft);
+    entry.files.forEach(function (f) { if (f && f.file) { files.set(f.id, f.file); urls.set(f.id, URL.createObjectURL(f.file)); } });
+    d.photos.filter(function (p) { return !files.has(p.id); }).forEach(function (p) { H.removePhoto(d, p.id); });
+    H.tidy(d);
+    try { localStorage.setItem(OPEN_KEY, d.id); } catch (e) {}
+    // Was het kijken onderbroken (pagina gesloten), dan kijkt de regisseur alsnog.
+    if (d.photos.length && !d.ai) schedule();
+    renderAll();
+  }
+
+  // ---- Foto's ----
+  function addFiles(list) {
+    var picked = Array.prototype.slice.call(list, 0, Math.max(0, MAX_PHOTOS - d.photos.length)), gen = generation, failed = '';
+    if (!picked.length) { if (list.length) { ui.note = 'Een stuk heeft hoogstens ' + MAX_PHOTOS + ' foto’s.'; renderNote(); } return Promise.resolve(); }
+    ui.note = 'Foto’s klaarzetten…'; ui.error = ''; renderNote(); $('empty-error').textContent = '';
+    var one = function (file) {
+      return app().prepareImage(file).then(function (ready) {
+        return createImageBitmap(ready).then(function (bitmap) {
+          var photo = { id: H.uuid(), w: bitmap.width, h: bitmap.height, role: 'Detail', internal: false, main: false };
+          bitmap.close(); if (gen !== generation) return;
+          files.set(photo.id, ready); urls.set(photo.id, URL.createObjectURL(ready)); d.photos.push(photo);
+        });
+      }).catch(function (error) { failed = error && error.message || 'Een foto kon niet worden gelezen.'; });
+    };
+    return picked.reduce(function (chain, file) { return chain.then(function () { return one(file); }); }, Promise.resolve()).then(function () {
+      if (gen !== generation) return;
+      ui.note = ''; ui.error = failed; $('empty-error').textContent = d.photos.length ? '' : failed;
+      if (!d.photos.length) { renderAll(); return; }
+      H.mainPhoto(d); if (!current() || !ui.photo) ui.photo = d.photos[0].id;
+      keep(true); schedule(); renderAll();
+    });
+  }
+  // De kleinere kopie die naar de regisseur gaat (1024 px is genoeg om te kijken; de opgeslagen foto blijft scherp).
+  function smallOf(photo) {
+    if (!small.has(photo.id)) {
+      var scale = Math.min(1, 1024 / Math.max(photo.w, photo.h));
+      small.set(photo.id, app().prepareImage(files.get(photo.id), 1024).then(function (file) { return { file: file, w: Math.max(1, Math.round(photo.w * scale)), h: Math.max(1, Math.round(photo.h * scale)) }; }));
+    }
+    return small.get(photo.id);
+  }
+
+  // ---- De regisseur: start vanzelf, kort nadat de laatste foto erbij kwam ----
+  function schedule() { clearTimeout(lookTimer); ui.looking = true; ui.lookError = ''; lookTimer = setTimeout(look, WAIT); }
+  function look() {
+    clearTimeout(lookTimer); if (lookAbort) lookAbort.abort();
+    if (!d.photos.length) { ui.looking = false; renderNote(); return; }
+    var gen = generation, ids = d.photos.map(function (p) { return p.id; }), control = lookAbort = new AbortController();
+    ui.looking = true; ui.lookError = ''; renderNote();
+    Promise.all(d.photos.map(smallOf)).then(function (list) {
+      return app().regisseur({ files: list.map(function (x) { return x.file; }), sizes: list.map(function (x) { return { w: x.w, h: x.h }; }),
+        internal: d.photos.map(function (p) { return !!p.internal; }), lists: lists() }, control.signal);
+    }).then(function (result) {
+      if (gen !== generation || control.signal.aborted) return;
+      H.merge(d, result, ids);
+      if (ui.open && ui.open.hook && !H.find(d, ui.open.hook)) ui.open = null;
+    }).catch(function (error) {
+      if (gen !== generation || control.signal.aborted) return;
+      ui.lookError = (error && error.message) || 'Meekijken lukte niet.';
+    }).finally(function () {
+      if (lookAbort !== control) return;
+      lookAbort = null; ui.looking = false; keep();
+      // Wie net aan het typen is, wordt niet onderbroken: de balk blijft staan.
+      renderAll($('bar').contains(document.activeElement) && !!ui.open);
+    });
+  }
+
+  // ---- Gesprek met de specialist: alleen als Nikki erom vraagt ----
+  function base64(blob) {
+    return new Promise(function (resolve, reject) { var r = new FileReader(); r.onerror = function () { reject(Error('Foto onleesbaar.')); }; r.onload = function () { resolve(String(r.result).split(',')[1]); }; r.readAsDataURL(blob); });
+  }
+  function cropOf(hook) {
+    var photo = d.photos.filter(function (p) { return p.id === hook.photo; })[0]; if (!photo) return Promise.resolve(null);
+    var c = L.crop(hook.x, hook.y, photo.w, photo.h, 0.4);
+    return createImageBitmap(files.get(photo.id), c.x, c.y, c.w, c.h).then(function (bitmap) {
+      var scale = Math.min(1, 768 / c.w), canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(c.w * scale)); canvas.height = Math.max(1, Math.round(c.h * scale));
+      canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height); bitmap.close();
+      return new Promise(function (resolve) { canvas.toBlob(resolve, 'image/jpeg', 0.85); });
+    }).then(base64).then(function (data) { return { mimeType: 'image/jpeg', data: data }; });
+  }
+  function piece() {
+    var velden = {};
+    ['bont', 'materiaal', 'bontsoort', 'model', 'kleur', 'lengte', 'pasvorm', 'periode', 'merk', 'bijzonderheden', 'titel'].forEach(function (k) { if (F.has(d.fields[k])) velden[k] = d.fields[k]; });
+    return { soort: d.soort, velden: velden, haakjes: d.hooks.filter(function (h) { return h.naam; }).map(function (h) { return { naam: h.naam, waarde: h.waarde }; }) };
+  }
+  // text: wat Nikki zegt; leeg bij een haakje = "Wat zie je?" (de specialist begint).
+  function converse(kind, ref, text) {
+    if (ui.talking) return;
+    var gen = generation, hook = kind === 'hook' ? H.find(d, ref) : null;
+    if (kind === 'hook' && !hook) return;
+    var list = hook ? hook.berichten : (d.topics[ref] = d.topics[ref] || []);
+    if (hook) H.touch(d, ref);
+    if (text) H.say(list, 'mens', text);
+    ui.talking = true; ui.talkError = ''; ui.gezet = ''; keep(); renderAll();
+    var control = talkAbort = new AbortController();
+    var subject = hook ? { soort: 'haakje', naam: hook.naam || 'Haakje', waarde: hook.waarde, categorie: hook.categorie, herkomst: hook.ai ? 'ai' : 'mens' } : { soort: 'veld', veld: F.topic(ref) };
+    Promise.resolve(hook ? cropOf(hook).catch(function () { return null; }) : null).then(function (crop) {
+      return app().talk({ onderwerp: subject, uitsnede: crop, stuk: piece(), berichten: H.recent(list), lists: lists() }, control.signal);
+    }).then(function (answer) {
+      if (gen !== generation || control.signal.aborted) return;
+      H.say(list, 'ai', answer.antwoord, answer.model);
+      var got = F.fromTalk(answer.velden), set = [];
+      Object.keys(got).forEach(function (k) { H.setField(d, k, got[k], 'mens'); set.push(F.BY[k].label + ' ' + F.show(k, got[k])); });
+      if (hook) { if (answer.bevinding) H.finding(d, ref, answer.bevinding); if (answer.waarde) H.edit(d, ref, { waarde: answer.waarde }); }
+      ui.gezet = set.length ? 'Ingevuld: ' + set.join(', ') : '';
+    }).catch(function (error) {
+      if (gen !== generation || control.signal.aborted) return;
+      ui.talkError = (error && error.message) || 'Het gesprek lukte niet. Probeer het opnieuw.';
+    }).finally(function () {
+      if (talkAbort !== control) return;
+      talkAbort = null; ui.talking = false; keep(); renderAll();
+      var say = $('say'); if (say) say.focus({ preventScroll: true });
+    });
+  }
+
+  // ---- Tekenen ----
+  function geometry() {
+    var stage = $('stage'), photo = current(), w = stage.clientWidth, h = stage.clientHeight, mode = L.mode(w);
+    var gutter = mode === 'zij' ? Math.min(240, Math.round(w * 0.26)) : 0;
+    return { mode: mode, gutter: gutter, w: w, h: h, box: photo ? L.fit(w, h, photo.w / photo.h, gutter) : { x: 0, y: 0, w: 0, h: 0 } };
+  }
+  function hookText(h) { return (h.naam || 'Nieuw haakje') + (h.waarde ? ': ' + h.waarde : '') + (h.herkomst === 'ai' ? ' (voorstel, nog niet bekeken)' : ''); }
+  function renderStage() {
+    var photo = current(); if (!photo) return;
+    var g = geometry(), img = $('photo'), src = urls.get(photo.id), hooks = H.onPhoto(d, photo.id), openId = ui.open && ui.open.hook;
+    $('app').dataset.mode = g.mode;
+    if (img.getAttribute('src') !== src) img.src = src;
+    img.alt = 'Foto: ' + photo.role;
+    img.style.left = g.box.x + 'px'; img.style.top = g.box.y + 'px'; img.style.width = g.box.w + 'px'; img.style.height = g.box.h + 'px';
+    var dots = $('dots'); dots.textContent = '';
+    L.dots(hooks, g.box).forEach(function (p) {
+      var hook = H.find(d, p.id), b = button('dot', null, { 'data-hook': p.id, 'data-origin': hook.herkomst, 'aria-label': hookText(hook), 'aria-pressed': String(p.id === openId) },
+        function (event) { event.stopPropagation(); openHook(p.id); });
+      b.style.left = p.x + 'px'; b.style.top = p.y + 'px'; dots.append(b);
+    });
+    var labels = $('labels'), lines = $('lines'); labels.textContent = ''; lines.textContent = '';
+    if (g.mode !== 'zij') return;
+    labels.style.setProperty('--gutter', Math.max(120, g.box.x - 22) + 'px');
+    L.sides(hooks.filter(function (h) { return h.naam; }), g.box, { stageH: g.h, labelH: 48, gap: 6 }).forEach(function (l) {
+      var hook = H.find(d, l.id), b = button('label', null, { 'data-hook': l.id, 'data-side': l.side, 'data-origin': hook.herkomst, 'aria-pressed': String(l.id === openId), tabindex: '-1', 'aria-hidden': 'true' },
+        function (event) { event.stopPropagation(); openHook(l.id); });
+      b.append(el('b', null, hook.naam)); if (hook.waarde) b.append(el('small', null, hook.waarde));
+      b.style.top = l.ly + 'px';
+      if (l.side === 'links') b.style.right = (g.w - l.lx) + 'px'; else b.style.left = l.lx + 'px';
+      labels.append(b);
+      var line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      line.setAttribute('x1', l.lx); line.setAttribute('y1', l.ly); line.setAttribute('x2', l.px); line.setAttribute('y2', l.py); lines.append(line);
+    });
+  }
+  function renderThumbs() {
+    var box = $('thumbs'); box.textContent = '';
+    d.photos.forEach(function (p, i) {
+      var active = p === current();
+      var b = button('thumb', null, { 'data-photo': p.id, 'data-internal': String(!!p.internal), 'aria-pressed': String(active),
+        'aria-label': 'Foto ' + (i + 1) + ': ' + p.role + (p.main ? ', hoofdfoto' : '') + (p.internal ? ', alleen voor controle' : '') + (active ? '. Tik nog eens voor de instellingen van deze foto' : '') }, function () {
+        // Wisselen tussen de echte foto's (voorkant, achterkant, details); nog een tik opent de foto zelf.
+        H.tidy(d); ui.open = active ? { photo: true } : null; ui.photo = p.id; renderAll();
+      });
+      var img = el('img'); img.alt = ''; img.src = urls.get(p.id); b.append(img); box.append(b);
+    });
+    if (d.photos.length < MAX_PHOTOS) {
+      var more = button('more', null, { id: 'more', 'aria-label': 'Foto’s toevoegen', title: 'Foto’s toevoegen' }, function () { $('file').click(); });
+      more.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+      box.append(more);
+    }
+  }
+  function renderNote() {
+    var note = $('note'); note.textContent = ''; delete note.dataset.kind;
+    if (ui.busy || ui.note) { note.textContent = ui.note || 'Opslaan…'; return; }
+    if (ui.error) { note.dataset.kind = 'fout'; note.textContent = ui.error; return; }
+    if (ui.looking) { note.dataset.kind = 'kijkt'; note.textContent = 'Ik kijk mee…'; return; }
+    if (ui.lookError) {
+      note.dataset.kind = 'fout'; note.append(el('span', null, ui.lookError + ' Je kunt zelf haakjes zetten.'), button('link', 'Opnieuw kijken', { id: 'again' }, look)); return;
+    }
+    if (d.warnings && d.warnings[0]) note.textContent = d.warnings[0];
+  }
+  function renderTop() {
+    var named = Object.keys(d.fields).length > 0, has = d.photos.length > 0;
+    $('name').textContent = named ? F.title(d.fields) || 'Nieuw stuk' : 'Nieuw stuk';
+    $('discard').hidden = $('save').hidden = !has;
+    $('save').disabled = ui.busy; $('save').dataset.ready = String(F.missing(d.fields, d.photos).length === 0);
+    $('app').dataset.state = has ? 'stuk' : 'leeg'; $('empty').hidden = has; $('work').hidden = !has;
+  }
+  function renderPills() {
+    var box = $('pills'), openKey = ui.open && ui.open.field; box.textContent = '';
+    var groups = { nodig: [], ai: [], mens: [], leeg: [] };
+    if (!d.photos.some(function (p) { return !p.internal; })) groups.nodig.push(button('pill', null, { 'data-field': 'fotos', 'data-state': 'nodig' }, function () { ui.open = { photo: true }; renderAll(); }));
+    if (groups.nodig[0]) groups.nodig[0].append(el('span', 'k', 'Foto voor de boetiek'));
+    F.active(d.fields).forEach(function (def) {
+      var key = def.key, value = key === 'titel' ? F.title(d.fields) : d.fields[key], has = F.has(value);
+      var state = has ? (d.origins[key] === 'mens' ? 'mens' : 'ai') : def.nodig ? 'nodig' : 'leeg';
+      var text = F.show(key, value);
+      var pill = button('pill', null, { 'data-field': key, 'data-state': state, 'aria-pressed': String(key === openKey),
+        'aria-label': def.label + (has ? ': ' + text : '') + (state === 'nodig' ? ', nog nodig' : state === 'ai' ? ', voorstel, nog niet bekeken' : '') }, function () { openField(key); });
+      pill.append(el('span', 'k', def.label)); if (has) pill.append(el('span', 'v', text.length > 60 ? text.slice(0, 57) + '…' : text));
+      groups[state].push(pill);
+    });
+    if (groups.nodig.length) box.append(el('h2', null, 'Nog nodig'));
+    groups.nodig.forEach(function (p) { box.append(p); });
+    if (groups.nodig.length && (groups.ai.length || groups.mens.length || groups.leeg.length)) box.append(el('h2', null, 'Gegevens'));
+    groups.ai.concat(groups.mens, groups.leeg).forEach(function (p) { box.append(p); });
+  }
+  function chat(list) {
+    var box = el('div', 'chat', null, { id: 'chat', 'aria-live': 'polite' });
+    list.forEach(function (m) { box.append(el('p', m.rol, m.tekst)); });
+    if (ui.gezet) box.append(el('p', 'gezet', ui.gezet));
+    if (ui.talking) box.append(el('p', 'wacht', '…', { 'aria-label': 'Even denken' }));
+    if (ui.talkError) box.append(el('p', 'error', ui.talkError, { role: 'alert' }));
+    setTimeout(function () { box.scrollTop = box.scrollHeight; });
+    return box;
+  }
+  function sayRow(placeholder, value, attrs) {
+    var row = el('div', 'row'), input = el('input', null, null, Object.assign({ id: 'say', type: 'text', placeholder: placeholder, 'aria-label': placeholder, autocomplete: 'off', enterkeyhint: 'send' }, attrs || {}));
+    input.value = value || ''; var send = el('button', 'btn', 'Stuur', { id: 'send' }); send.type = 'submit'; send.disabled = ui.talking;
+    row.append(input, send); return row;
+  }
+  function hookEditor(hook) {
+    var form = el('form', 'edit', null, { id: 'hook-edit', novalidate: '' });
+    var row = el('div', 'row'), naam = el('input', 'short', null, { id: 'h-naam', type: 'text', maxlength: '60', placeholder: 'Naam', 'aria-label': 'Naam van het haakje', autocomplete: 'off' }),
+      waarde = el('input', null, null, { id: 'h-waarde', type: 'text', maxlength: '200', placeholder: 'Wat is het?', 'aria-label': 'Wat is het?', autocomplete: 'off' });
+    naam.value = hook.naam; waarde.value = hook.waarde;
+    var changed = function () { H.edit(d, hook.id, { naam: naam.value, waarde: waarde.value }); keep(); renderStage(); };
+    naam.addEventListener('input', changed); waarde.addEventListener('input', changed);
+    row.append(naam, waarde); form.append(row);
+    if (hook.bevinding) form.append(el('p', 'finding', hook.bevinding));
+    form.append(chat(hook.berichten), sayRow('Vraag of vertel iets…'));
+    var tools = el('div', 'row end');
+    tools.append(button('btn', 'Weg', { id: 'h-del', 'aria-label': 'Haakje verwijderen' }, function () { H.remove(d, hook.id); ui.open = null; keep(); renderAll(); }));
+    // De specialist kijkt pas als Nikki erom vraagt.
+    if (!hook.berichten.length) { var ask = button('btn', 'Wat zie je?', { id: 'h-ask' }, function () { converse('hook', hook.id, ''); }); ask.disabled = ui.talking; tools.append(ask); }
+    tools.append(el('span', 'spacer'), button('btn main', 'Klaar', { id: 'done' }, close));
+    form.append(tools);
+    form.addEventListener('submit', function (event) {
+      event.preventDefault(); var say = $('say'), text = say.value.trim();
+      if (!text) { close(); return; }
+      say.value = ''; converse('hook', hook.id, text);
+    });
+    return form;
+  }
+  function fieldEditor(def) {
+    var key = def.key, value = d.fields[key], words = learned(), form = el('form', 'edit', null, { id: 'field-edit', novalidate: '', 'data-field': key });
+    form.append(el('h2', null, def.label));
+    var set = function (next, stay) {
+      H.setField(d, key, next, 'mens'); ui.gezet = ''; keep();
+      if (stay) renderAll(); else close();
+    };
+    if (def.soort === 'keuze' || def.soort === 'lijst' || def.soort === 'meer') {
+      var chips = el('div', 'chips'), options = F.options(key, words), many = def.soort === 'meer', chosen = many ? (Array.isArray(value) ? value : []) : [value];
+      // Wat al gekozen is maar niet in de lijst staat (een eigen woord, of een voorstel van de AI) staat er ook bij.
+      chosen.forEach(function (v) { if (F.has(v) && options.indexOf(v) < 0) options = [v].concat(options); });
+      var hint = d.suggest[key];
+      if (hint && !F.has(value)) { options = options.filter(function (o) { return o !== hint; }); options.unshift(hint); }
+      options.forEach(function (option) {
+        var on = chosen.indexOf(option) >= 0, chip = button('chip', null, { 'data-value': option, 'aria-pressed': String(on) }, function () {
+          if (many) set(on ? chosen.filter(function (v) { return v !== option; }) : chosen.concat([option]), true);
+          else set(option);
+        });
+        chip.append(el('b', null, option));
+        // De bontsoort komt alleen van Nikki: het idee van de AI is een voorstel dat ze zelf moet kiezen.
+        if (option === hint && !F.has(value)) { chip.dataset.origin = 'ai'; chip.append(el('small', null, 'voorstel')); }
+        chips.append(chip);
+      });
+      form.append(chips);
+    }
+    form.append(chat(d.topics[key] || []));
+    var number = def.soort === 'euro' || def.soort === 'cm';
+    if (def.soort === 'lang') {
+      var area = el('textarea', null, null, { id: 'say', 'aria-label': def.label, maxlength: '4000' }); area.value = F.has(value) ? value : '';
+      form.append(area);
+    } else {
+      var start = def.soort === 'tekst' ? F.title(d.fields) : number && F.has(value) ? String(value).replace('.', ',') : '';
+      form.append(sayRow(def.soort === 'euro' ? 'Bedrag in euro, of een vraag' : def.soort === 'cm' ? 'In cm, of een vraag' : def.soort === 'tekst' ? def.label : 'Eigen woord, of een vraag', start, number ? { inputmode: 'text' } : null));
+    }
+    var tools = el('div', 'row end');
+    if (F.has(value)) tools.append(button('btn', 'Leeg', { id: 'f-clear', 'aria-label': def.label + ' leegmaken' }, function () { set(def.soort === 'meer' ? [] : undefined); }));
+    tools.append(el('span', 'spacer'));
+    var done = el('button', 'btn main', 'Klaar', { id: 'done' }); done.type = def.soort === 'lang' || def.soort === 'tekst' ? 'submit' : 'button';
+    if (done.type === 'button') done.addEventListener('click', function () { var say = $('say'); if (say && say.value.trim() && F.parse(key, say.value, words) !== undefined) form.requestSubmit(); else close(); });
+    tools.append(done); form.append(tools);
+    form.addEventListener('submit', function (event) {
+      event.preventDefault(); var say = $('say'), text = say.value.trim();
+      if (def.soort === 'lang' || def.soort === 'tekst') { if (text !== (F.has(value) ? String(value) : def.soort === 'tekst' ? F.title(d.fields) : '')) set(text || undefined); else close(); return; }
+      if (!text) { close(); return; }
+      var parsed = F.parse(key, text, words);
+      if (parsed === undefined) { say.value = ''; converse('field', key, text); return; }
+      if (def.soort === 'meer') { var all = (Array.isArray(value) ? value : []).concat(parsed.filter(function (v) { return (value || []).indexOf(v) < 0; })); learn(key, parsed); set(all, true); return; }
+      learn(key, parsed); set(parsed);
+    });
+    return form;
+  }
+  function photoEditor(photo) {
+    var form = el('form', 'edit', null, { id: 'photo-edit', novalidate: '' }), row = el('div', 'row'), role = el('select', null, null, { id: 'p-role', 'aria-label': 'Wat staat er op deze foto?' });
+    form.append(el('h2', null, 'Deze foto'));
+    I.ROLES.forEach(function (r) { var o = el('option', null, r); o.value = r; o.selected = r === photo.role; role.append(o); });
+    role.addEventListener('change', function () { photo.role = role.value; photo.roleByHand = true; H.mainPhoto(d); keep(); renderThumbs(); renderStage(); });
+    row.append(role); form.append(row);
+    var tools = el('div', 'row end');
+    var main = button('btn', 'Hoofdfoto', { id: 'p-main', 'aria-pressed': String(!!photo.main) }, function () {
+      d.photos.forEach(function (p) { p.mainByHand = false; p.main = false; }); photo.main = photo.mainByHand = true; H.mainPhoto(d); keep(); renderAll();
+    });
+    main.disabled = !!photo.internal;
+    tools.append(main, button('btn', 'Alleen voor controle', { id: 'p-internal', 'aria-pressed': String(!!photo.internal), title: 'Deze foto komt niet in de boetiek' }, function () {
+      photo.internal = !photo.internal; H.mainPhoto(d); keep(); renderAll();
+    }), button('btn', 'Verwijderen', { id: 'p-del', 'aria-label': 'Foto verwijderen' }, function () {
+      H.removePhoto(d, photo.id); var u = urls.get(photo.id); if (u) URL.revokeObjectURL(u);
+      files.delete(photo.id); urls.delete(photo.id); small.delete(photo.id); ui.open = null; ui.photo = d.photos[0] ? d.photos[0].id : null;
+      if (!d.photos.length) { stop(); ui.looking = false; }
+      keep(true); renderAll();
+    }), el('span', 'spacer'), button('btn main', 'Klaar', { id: 'done' }, close));
+    form.append(tools);
+    form.addEventListener('submit', function (event) { event.preventDefault(); close(); });
+    return form;
+  }
+  function renderBar() {
+    var bar = $('bar'), photo = current(); bar.textContent = ''; if (!photo) return;
+    var hook = ui.open && ui.open.hook && H.find(d, ui.open.hook), def = ui.open && ui.open.field && F.BY[ui.open.field];
+    if (hook) { bar.append(hookEditor(hook)); return; }
+    if (def) { bar.append(fieldEditor(def)); return; }
+    if (ui.open && ui.open.photo) { bar.append(photoEditor(photo)); return; }
+    ui.open = null;
+    // Niets open: de haakjes van deze foto op een rij, zodat het label ook zonder mikken te openen is.
+    var chips = el('div', 'chips', null, { id: 'hook-list' });
+    H.onPhoto(d, photo.id).filter(function (h) { return h.naam; }).forEach(function (h) {
+      var chip = button('chip', null, { 'data-hook': h.id, 'data-origin': h.herkomst, 'aria-label': hookText(h) }, function () { openHook(h.id); });
+      chip.append(el('b', null, h.naam)); if (h.waarde) chip.append(el('small', null, h.waarde)); chips.append(chip);
+    });
+    if (!chips.children.length && !ui.looking) chips.append(el('p', 'hint', 'Tik op de foto om een haakje te zetten.'));
+    bar.append(chips);
+  }
+  function renderAll(keepBar) { renderTop(); if (!d.photos.length) return; renderStage(); renderThumbs(); renderNote(); if (!keepBar) renderBar(); renderPills(); }
+
+  // ---- Bediening ----
+  function openHook(id, isNew) {
+    if (ui.busy) return;
+    H.tidy(d, id); ui.open = { hook: id }; ui.gezet = ''; ui.talkError = ''; renderAll();
+    var input = $(isNew ? 'h-naam' : null); if (input) input.focus();
+  }
+  function openField(key) {
+    if (ui.busy) return;
+    H.tidy(d); ui.gezet = ''; ui.talkError = '';
+    ui.open = ui.open && ui.open.field === key ? null : { field: key }; renderAll();
+    var bar = $('bar'); if (ui.open && bar.scrollIntoView) bar.scrollIntoView({ block: 'nearest' });
+    var say = $('say'), def = F.BY[key]; if (ui.open && say && (def.soort === 'euro' || def.soort === 'cm')) say.focus({ preventScroll: true });
+  }
+  function close() { H.tidy(d); ui.open = null; ui.gezet = ''; ui.talkError = ''; keep(); renderAll(); }
+  $('stage').addEventListener('click', function (event) {
+    var photo = current(); if (!photo || ui.busy) return;
+    var rect = $('stage').getBoundingClientRect(), px = event.clientX - rect.left, py = event.clientY - rect.top, g = geometry();
+    var id = L.hit(L.dots(H.onPhoto(d, photo.id), g.box), px, py, 22);
+    if (id) { openHook(id); return; }
+    var at = L.toPhoto(px, py, g.box); if (!at) return;
+    H.tidy(d);
+    var hook = H.add(d, { photo: photo.id, x: at.x, y: at.y });
+    if (!hook) { ui.error = 'Een stuk heeft hoogstens ' + H.MAX_HOOKS + ' haakjes.'; renderNote(); return; }
+    openHook(hook.id, true);
+  });
+  $('pick').addEventListener('click', function () { $('file').click(); });
+  $('file').addEventListener('change', function () { var list = Array.prototype.slice.call($('file').files); $('file').value = ''; addFiles(list); });
+  $('discard').addEventListener('click', function () {
+    if (ui.busy || !confirm('Dit concept met foto’s weggooien?')) return;
+    var id = d.id; clearTimeout(keepTimer); store.remove(id).catch(function () {}).then(fresh);
+  });
+  function save() {
+    if (ui.busy) return;
+    H.tidy(d);
+    var miss = F.missing(d.fields, d.photos);
+    // Nog niet compleet: geen foutmelding, maar meteen het eerste dat nog nodig is.
+    if (miss.length) { ui.open = null; if (miss[0].key === 'fotos') { ui.open = { photo: true }; renderAll(); } else openField(miss[0].key); return; }
+    ui.busy = true; ui.error = ''; ui.note = 'Opslaan…'; ui.open = null; renderAll();
+    var images = d.photos.map(function (p) { return { file: files.get(p.id), role: p.role, main: !!p.main && !p.internal, internal: !!p.internal }; });
+    var product = I.product(F.answers(d.fields), d.id, images), gen = generation;
+    flush().then(function () {
+      return app().publishHooks(product, { ai: d.ai, hooks: H.payload(d) }, function (message) { if (gen === generation) { ui.note = message; renderNote(); } });
+    }).catch(function (error) { if (gen === generation) ui.error = (error && error.message) || 'Opslaan lukte niet. Je invoer blijft staan.'; })
+      .finally(function () { if (gen !== generation) return; ui.busy = false; ui.note = ''; renderAll(); });
+  }
+  $('save').addEventListener('click', save);
+  if (window.ResizeObserver) new ResizeObserver(function () { if (d.photos.length) renderStage(); }).observe($('stage'));
+  else window.addEventListener('resize', function () { if (d.photos.length) renderStage(); });
+
+  // ---- Wat de rest van de app mag vragen (app/main.js en Jouw collectie) ----
+  window.NikkiHaakjes = {
+    // Alleen waarschuwen als het concept niet op dit toestel bewaard kan worden.
+    needsLeaveWarning: function () { return ui.cannotKeep && d.photos.length > 0; },
+    draftCount: function () { return flush().then(store.list).then(function (list) { return list.length; }).catch(function () { return 0; }); },
+    // De kaarten "niet af" in Jouw collectie.
+    concepts: function () {
+      return flush().then(store.list).then(function (list) {
+        return list.map(function (c) {
+          var draft = Object.assign(H.draft(c.id), c.draft), main = draft.photos.filter(function (p) { return p.main; })[0] || draft.photos[0];
+          var file = main && c.files.filter(function (f) { return f.id === main.id; })[0];
+          return { id: c.id, haakjes: true, title: Object.keys(draft.fields).length ? F.title(draft.fields) : '', photo: file ? file.file : null,
+            priceMinor: F.has(draft.fields.prijs) ? Math.round(draft.fields.prijs * 100) : 0, open: F.missing(draft.fields, draft.photos).length };
+        });
+      });
+    },
+    openConcept: function (id) { return flush().then(function () { return store.get(id); }).then(function (entry) { if (!entry) throw Error('Dit concept staat niet meer op dit toestel.'); load(entry); }); },
+    // Een nieuw stuk begint leeg; wat open stond blijft als concept bewaard.
+    newPiece: function () { return flush().then(fresh); },
+    // Na inloggen of verversen: verder waar Nikki was.
+    restoreDraft: function () {
+      var id = null; try { id = localStorage.getItem(OPEN_KEY); } catch (e) {}
+      if (!id) return Promise.resolve(false);
+      return store.get(id).then(function (entry) { if (!entry) return false; load(entry); return true; }).catch(function () { return false; });
+    },
+    clearDraft: function () { clearTimeout(keepTimer); return store.clear().catch(function () {}).then(fresh); },
+    // Na opslaan: het concept is nu een stuk in de boetiek en verdwijnt van dit toestel.
+    reset: function (key) { clearTimeout(keepTimer); return store.remove(key || d.id).catch(function () {}).then(function () { if (!key || key === d.id) fresh(); }); }
+  };
+  renderAll();
+})();

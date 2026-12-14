@@ -239,6 +239,14 @@
     if (ui.lookError) {
       note.dataset.kind = 'fout'; note.append(el('span', null, ui.lookError + ' Je kunt zelf haakjes zetten.'), button('link', 'Opnieuw kijken', { id: 'again' }, look)); return;
     }
+    // Een mogelijk beschermde of verboden soort: een vaste tekst met de mogelijke gevolgen. Blokkeert niets.
+    if (d.melding && !d.melding.weg && F.MELDINGEN[d.melding.soort]) {
+      if (!d.melding.getoond) { d.melding.getoond = Date.now(); keep(); }
+      note.dataset.kind = 'melding';
+      note.append(el('span', null, F.MELDINGEN[d.melding.soort]), button('ic', null, { id: 'melding-weg', 'aria-label': 'Melding sluiten' }, function () { d.melding.weg = Date.now(); keep(); renderNote(); }));
+      note.lastChild.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+      return;
+    }
     if (d.warnings && d.warnings[0]) note.textContent = d.warnings[0];
   }
   function renderTop() {
@@ -436,7 +444,7 @@
     var images = d.photos.map(function (p) { return { file: files.get(p.id), role: p.role, main: !!p.main && !p.internal, internal: !!p.internal }; });
     var product = I.product(F.answers(d.fields, d.twijfel, d.origins), d.id, images), gen = generation;
     flush().then(function () {
-      return app().publishHooks(product, { ai: d.ai, hooks: H.payload(d) }, function (message) { if (gen === generation) { ui.note = message; renderNote(); } });
+      return app().publishHooks(product, { ai: H.aiRecord(d, Date.now()), hooks: H.payload(d) }, function (message) { if (gen === generation) { ui.note = message; renderNote(); } });
     }).catch(function (error) { if (gen === generation) ui.error = (error && error.message) || 'Opslaan lukte niet. Je invoer blijft staan.'; })
       .finally(function () { if (gen !== generation) return; ui.busy = false; ui.note = ''; renderAll(); });
   }

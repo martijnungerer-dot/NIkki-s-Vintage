@@ -146,6 +146,30 @@ test('the regisseur can say where it doubts; the doubt stays only on what is sti
   assert.deepEqual(F.fromRegisseur({bontsoort:'Nerts'},'bontsoort').twijfel,[],'a doubt list must be a list');
 });
 
+test('a possibly protected or banned species gives a fixed warning that blocks nothing and is recorded on save',()=>{
+  const d=start();
+  H.merge(d,{...answer,soortmelding:'cites'},['p1','p2']);
+  assert.deepEqual(d.melding,{soort:'cites',getoond:null,weg:null});
+  assert.match(F.MELDINGEN.cites,/1947/);assert.match(F.MELDINGEN['honden-kattenbont'],/EU/);
+  d.melding.getoond=1000;H.merge(d,{...answer,soortmelding:'cites'},['p1','p2']);
+  assert.equal(d.melding.getoond,1000,'the same alert keeps when it was shown');
+  H.setField(d,'prijs',100,'mens');H.setField(d,'chest',54,'mens');H.setField(d,'length',90,'mens');
+  assert.deepEqual(F.missing(d.fields,d.photos),[],'the alert never adds a required step');
+  d.melding.weg=2000;
+  const ai=H.aiRecord(d,3000);
+  assert.deepEqual(ai.soortmeldingen,[{soort:'cites',getoond:1000,weg:2000,opgeslagen:3000}]);
+  assert.equal(ai.soort,'jas','the regisseur record stays');
+  // A new look that no longer warns, or warns about something else, keeps the earlier warning (Codex review #79).
+  H.merge(d,{...answer,soortmelding:'onzin'},['p1','p2']);assert.equal(d.melding,null);
+  assert.deepEqual(H.aiRecord(d,4000).soortmeldingen,[{soort:'cites',getoond:1000,weg:2000,opgeslagen:4000}]);
+  H.merge(d,{...answer,soortmelding:'honden-kattenbont'},['p1','p2']);
+  assert.deepEqual(H.aiRecord(d,5000).soortmeldingen.map(m=>m.soort),['cites'],'a warning not yet shown is not recorded');
+  d.melding.getoond=4500;
+  assert.deepEqual(H.aiRecord(d,5000).soortmeldingen.map(m=>m.soort),['cites','honden-kattenbont']);
+  const quiet=start();H.merge(quiet,{...answer,soortmelding:'cites'},['p1','p2']);
+  assert.equal(H.aiRecord(quiet,1).soortmeldingen,undefined,'never shown, nothing recorded');
+});
+
 test('a doubtful species, brand or period reaches the boutique only as "Vermoedelijk …", never in a composed title (Codex review #78)',()=>{
   const fields={bont:'Ja',materiaal:'Bont',bontsoort:'Vos',lengte:'Lang',merk:'Dior',periode:'Jaren 70',titel:'Lange vossenjas',prijs:100,chest:54,length:90};
   const origins={bont:'ai',materiaal:'ai',bontsoort:'ai',lengte:'ai',merk:'ai',periode:'ai',titel:'ai'};

@@ -27,6 +27,12 @@ Open punt en cursieve tekst: voorstel van de AI dat nog niemand heeft bekeken. G
 - **Bontsoort** is een gewoon veld: de regisseur vult hem in met herkomst `ai`, net als de rest ([AI-SAMENWERKING.md](../AI-SAMENWERKING.md)). Alleen als hij niets kon zien, staat hij onder "Nog nodig", want een bontstuk heeft een soort nodig.
 - **Twijfel:** de regisseur noemt de velden waarover hij twijfelt (`twijfel`). Zo'n veld krijgt een vraagteken, tot Nikki het aanpast of erover praat. Bij gegevens van Nikki geldt geen twijfel. Een bontsoort, merk of periode met twijfel komt in de winkel als "Vermoedelijk …" en niet in een samengestelde titel.
 
+- **Soortmelding:** lijkt het bont mogelijk van hond of kat, of van een CITES-soort, dan zegt de regisseur dat (`soortmelding`). Het scherm toont dan een vaste tekst met de mogelijke gevolgen; de AI schrijft die tekst niet zelf. Nikki kan de melding wegtikken en gewoon opslaan. Wanneer de melding te zien was, wanneer ze hem wegtikte en wanneer ze opsloeg, gaat mee in het AI-verslag (`garment_private.ai_suggestion`, alleen beheer), ook voor een eerdere melding als de AI later opnieuw kijkt. De teksten staan in `app/haakjes/fields.js` (`MELDINGEN`) en laat Martijn vóór de lancering nakijken.
+
+| Soortmelding, 390 px | 320 px |
+| --- | --- |
+| ![Melding](../screenshots/haakjes-intake/melding-390.png) | ![Melding](../screenshots/haakjes-intake/melding-320.png) |
+
 | Gegevens met twijfel, 390 px | 320 px |
 | --- | --- |
 | ![Gegevens](../screenshots/haakjes-intake/gegevens-390.png) | ![Gegevens](../screenshots/haakjes-intake/gegevens-320.png) |

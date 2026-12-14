@@ -62,6 +62,9 @@ svg { display: block; }
 .note { margin: 0; padding: 0 16px; min-height: 0; font-size: 16px; color: var(--muted); display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .note:empty { display: none; }
 .note[data-kind=fout] { color: var(--need); }
+.note[data-kind=melding] { flex-wrap: nowrap; align-items: flex-start; color: var(--need); }
+.note[data-kind=melding] span { flex: 1; min-width: 0; }
+.note .ic { flex: none; width: 44px; height: 44px; border: 0; background: transparent; color: inherit; display: grid; place-items: center; }
 .note[data-kind=kijkt]::before { content: ''; flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--muted); animation: kijkt 1.2s ease-in-out infinite; }
 @keyframes kijkt { 50% { opacity: .25; } }
 @media (prefers-reduced-motion: reduce) { .note[data-kind=kijkt]::before { animation: none; } }

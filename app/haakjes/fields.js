@@ -28,6 +28,13 @@
   ];
   var BY = {}; DEFS.forEach(function (d) { BY[d.key] = d; });
   // De velden waarover de regisseur twijfel kan melden (zelfde lijst als supabase/functions/regisseur).
+  // Vaste teksten bij een mogelijk beschermde of verboden soort (docs/AI-SAMENWERKING.md, grens 4). De
+  // melding blokkeert niets; wanneer hij te zien was en dat Nikki doorging, gaat mee in het AI-verslag.
+  // Geen juridisch advies: deze teksten laat Martijn vóór de lancering nakijken.
+  var MELDINGEN = {
+    'honden-kattenbont': 'Dit bont lijkt mogelijk van hond of kat. De EU verbiedt de handel in honden- en kattenbont, voor zover bekend ook voor vintage. Verkopen kan een boete en inbeslagname opleveren. Twijfel je, laat het eerst nakijken.',
+    cites: 'Dit bont lijkt mogelijk van een beschermde soort (CITES, zoals luipaard of ocelot). In de EU mag zo’n stuk zonder certificaat alleen verkocht worden als het van vóór 1947 is. Verkopen zonder kan een boete en inbeslagname opleveren. Twijfel je, laat het eerst nakijken.'
+  };
   var TWIJFEL = ['bont', 'materiaal', 'bontsoort', 'model', 'kleur', 'lengte', 'pasvorm', 'periode', 'merk'];
   // De namen die de serverfuncties gebruiken voor de maten (supabase/functions/haakje).
   var CM = { borst: 'chest', schouder: 'shoulder', mouw: 'sleeve', ruglengte: 'length' };
@@ -56,7 +63,12 @@
     var def = BY[key], raw = String(text === undefined || text === null ? '' : text).trim().replace(/\s+/g, ' ');
     if (!def || !raw) return undefined;
     if (def.soort === 'euro') { var p = number(raw); return p > 0 && p <= 1000000 ? Math.round(p * 100) / 100 : undefined; }
-    if (def.soort === 'cm') { var c = number(raw); return c >= 10 && c <= 250 ? Math.round(c * 10) / 10 : undefined; }
+    if (def.soort === 'cm') {
+      // Inches mogen ook ("21 inch", 21"): omgerekend naar cm, op één decimaal.
+      var inch = /^(\d{1,3}(?:[.,]\d{1,2})?)\s*(?:inch(?:es)?|in|"|”|'')\.?$/i.exec(raw);
+      var c = inch ? Number(inch[1].replace(',', '.')) * 2.54 : number(raw);
+      return c >= 10 && c <= 250 ? Math.round(c * 10) / 10 : undefined;
+    }
     if (def.soort === 'tekst') return raw.slice(0, 200);
     if (def.soort === 'lang') return String(text).trim().slice(0, 4000);
     var list = options(key, learned), found = list.filter(function (o) { return o.toLowerCase() === raw.toLowerCase(); })[0];
@@ -96,15 +108,33 @@
     });
     return out;
   }
-  // De antwoorden in de vorm van Nieuw stuk, voor GSFIntake.product.
-  function answers(fields) {
+  // Marge, zekerheid en bron per maat uit een gesprek, met de veldsleutels van dit scherm (borst → chest).
+  function fromTalkMaten(maten) {
+    var out = {}, m = maten || {};
+    Object.keys(CM).forEach(function (k) {
+      var r = m[k]; if (!r || typeof r !== 'object') return;
+      out[CM[k]] = { marge: typeof r.marge === 'number' && r.marge >= 0 && r.marge <= 30 ? r.marge : null,
+        zekerheid: ['laag', 'middel', 'hoog'].indexOf(r.zekerheid) >= 0 ? r.zekerheid : null, bron: r.bron === 'schatting' ? 'schatting' : 'nikki' };
+    });
+    return out;
+  }
+  // Wat in de winkel als feit mag staan (docs/AI-SAMENWERKING.md, grens 2): een bontsoort, merk of periode
+  // waarover de AI twijfelt en die Nikki niet zelf zette, wordt "Vermoedelijk …" en komt niet in een
+  // samengestelde titel. Zo'n twijfel staat in doubt (de veldsleutels), alleen voor velden met herkomst ai.
+  var CLAIMS = ['bontsoort', 'merk', 'periode'];
+  function answers(fields, doubt, origins) {
+    var unsure = CLAIMS.filter(function (k) { return has(fields[k]) && (doubt || []).indexOf(k) >= 0; });
+    var plain = {}; Object.keys(fields).forEach(function (k) { if (unsure.indexOf(k) < 0) plain[k] = fields[k]; });
     var A = {}; DEFS.forEach(function (d) { if (has(fields[d.key])) A[d.key] = fields[d.key]; });
-    A.titel = title(fields);
+    unsure.forEach(function (k) { A[k] = 'Vermoedelijk ' + String(fields[k]).charAt(0).toLowerCase() + String(fields[k]).slice(1); });
+    // Een eigen titel van Nikki blijft; een titel van de AI met een twijfelachtige soort wordt opnieuw samengesteld.
+    var ownTitle = has(fields.titel) && !(unsure.length && (origins || {}).titel === 'ai');
+    A.titel = ownTitle ? String(fields.titel) : I.composeTitle(plain);
     if (!Array.isArray(A.bijzonderheden)) A.bijzonderheden = [];
     return A;
   }
   // Het onderwerp voor de serverfunctie: de maten heten daar borst, schouder, mouw en ruglengte.
   function topic(key) { var name = key; Object.keys(CM).forEach(function (k) { if (CM[k] === key) name = k; }); return name; }
   root.GSFHaakjes = root.GSFHaakjes || {};
-  root.GSFHaakjes.fields = { DEFS: DEFS, BY: BY, has: has, active: active, options: options, title: title, missing: missing, parse: parse, show: show, fromRegisseur: fromRegisseur, fromTalk: fromTalk, answers: answers, topic: topic };
+  root.GSFHaakjes.fields = { DEFS: DEFS, BY: BY, has: has, active: active, options: options, title: title, missing: missing, parse: parse, show: show, fromRegisseur: fromRegisseur, fromTalk: fromTalk, fromTalkMaten: fromTalkMaten, answers: answers, topic: topic, MELDINGEN: MELDINGEN };
 })(typeof window !== 'undefined' ? window : globalThis);

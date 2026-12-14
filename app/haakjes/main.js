@@ -166,8 +166,11 @@
     }).then(function (answer) {
       if (gen !== generation || control.signal.aborted) return;
       H.say(list, 'ai', answer.antwoord, answer.model);
-      var got = F.fromTalk(answer.velden), set = [];
-      Object.keys(got).forEach(function (k) { H.setField(d, k, got[k], 'mens'); set.push(F.BY[k].label + ' ' + F.show(k, got[k])); });
+      var got = F.fromTalk(answer.velden), sizes = F.fromTalkMaten(answer.maten), set = [];
+      Object.keys(got).forEach(function (k) {
+        if (!H.talkField(d, k, got[k], sizes[k])) return;
+        set.push(F.BY[k].label + ' ' + F.show(k, got[k]) + (sizes[k] && sizes[k].marge ? ' ±' + String(sizes[k].marge).replace('.', ',') : ''));
+      });
       if (hook) { if (answer.bevinding) H.finding(d, ref, answer.bevinding); if (answer.waarde) H.edit(d, ref, { waarde: answer.waarde }); }
       ui.gezet = set.length ? 'Ingevuld: ' + set.join(', ') : '';
     }).catch(function (error) {
@@ -239,6 +242,14 @@
     if (ui.lookError) {
       note.dataset.kind = 'fout'; note.append(el('span', null, ui.lookError + ' Je kunt zelf haakjes zetten.'), button('link', 'Opnieuw kijken', { id: 'again' }, look)); return;
     }
+    // Een mogelijk beschermde of verboden soort: een vaste tekst met de mogelijke gevolgen. Blokkeert niets.
+    if (d.melding && !d.melding.weg && F.MELDINGEN[d.melding.soort]) {
+      if (!d.melding.getoond) { d.melding.getoond = Date.now(); keep(); }
+      note.dataset.kind = 'melding';
+      note.append(el('span', null, F.MELDINGEN[d.melding.soort]), button('ic', null, { id: 'melding-weg', 'aria-label': 'Melding sluiten' }, function () { d.melding.weg = Date.now(); keep(); renderNote(); }));
+      note.lastChild.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+      return;
+    }
     if (d.warnings && d.warnings[0]) note.textContent = d.warnings[0];
   }
   function renderTop() {
@@ -256,7 +267,7 @@
     F.active(d.fields).forEach(function (def) {
       var key = def.key, value = key === 'titel' ? F.title(d.fields) : d.fields[key], has = F.has(value);
       var state = has ? (d.origins[key] === 'mens' ? 'mens' : 'ai') : def.nodig ? 'nodig' : 'leeg';
-      var text = F.show(key, value), doubt = state === 'ai' && (d.twijfel || []).indexOf(key) >= 0;
+      var size = (d.maten || {})[key], text = F.show(key, value) + (has && size && size.marge ? ' ±' + String(size.marge).replace('.', ',') : ''), doubt = state === 'ai' && (d.twijfel || []).indexOf(key) >= 0;
       var pill = button('pill', null, { 'data-field': key, 'data-state': state, 'data-twijfel': String(doubt), 'aria-pressed': String(key === openKey),
         'aria-label': def.label + (has ? ': ' + text : '') + (state === 'nodig' ? ', nog nodig' : doubt ? ', voorstel, de AI twijfelt' : state === 'ai' ? ', voorstel, nog niet bekeken' : '') }, function () { openField(key); });
       pill.append(el('span', 'k', def.label)); if (has) pill.append(el('span', 'v', text.length > 60 ? text.slice(0, 57) + '…' : text));
@@ -434,9 +445,9 @@
     if (miss.length) { ui.open = null; if (miss[0].key === 'fotos') { ui.open = { photo: true }; renderAll(); } else openField(miss[0].key); return; }
     ui.busy = true; ui.error = ''; ui.note = 'Opslaan…'; ui.open = null; renderAll();
     var images = d.photos.map(function (p) { return { file: files.get(p.id), role: p.role, main: !!p.main && !p.internal, internal: !!p.internal }; });
-    var product = I.product(F.answers(d.fields), d.id, images), gen = generation;
+    var product = I.product(F.answers(d.fields, d.twijfel, d.origins), d.id, images), gen = generation;
     flush().then(function () {
-      return app().publishHooks(product, { ai: d.ai, hooks: H.payload(d) }, function (message) { if (gen === generation) { ui.note = message; renderNote(); } });
+      return app().publishHooks(product, { ai: H.aiRecord(d, Date.now()), hooks: H.payload(d) }, function (message) { if (gen === generation) { ui.note = message; renderNote(); } });
     }).catch(function (error) { if (gen === generation) ui.error = (error && error.message) || 'Opslaan lukte niet. Je invoer blijft staan.'; })
       .finally(function () { if (gen !== generation) return; ui.busy = false; ui.note = ''; renderAll(); });
   }

@@ -13,7 +13,7 @@
   }
   function line(v, max) { return String(v === undefined || v === null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max); }
   function draft(id) {
-    return { id: id || uuid(), at: Date.now(), soort: '', photos: [], hooks: [], fields: {}, origins: {}, topics: {}, corrections: [], dismissed: [], ai: null, warnings: [], twijfel: [] };
+    return { id: id || uuid(), at: Date.now(), soort: '', photos: [], hooks: [], fields: {}, origins: {}, topics: {}, corrections: [], dismissed: [], ai: null, warnings: [], twijfel: [], melding: null, meldingen: [], maten: {} };
   }
   function find(d, id) { return d.hooks.filter(function (h) { return h.id === id; })[0] || null; }
   function onPhoto(d, photo) { return d.hooks.filter(function (h) { return h.photo === photo; }); }
@@ -85,6 +85,7 @@
       if (wasAi || d.corrections.some(function (c) { return c.ref === 'veld:' + key; })) correct(d, 'veld:' + key, 'veld', { veld: key, waarde: wasAi ? was : undefined }, { veld: key, waarde: F.has(value) ? value : null });
       if (F.has(value)) d.origins[key] = 'mens'; else delete d.origins[key];
       if (Array.isArray(d.twijfel)) d.twijfel = d.twijfel.filter(function (k) { return k !== key; });
+      if (d.maten) delete d.maten[key];
     } else if (F.has(value)) d.origins[key] = 'ai';
     if (key === 'bont') {
       // Helemaal bont en nog geen materiaal: dan is het materiaal bont. Zonder bont vervalt de bontsoort.
@@ -100,6 +101,8 @@
     F.DEFS.forEach(function (def) {
       var key = def.key;
       if (d.origins[key] === 'mens') return;
+      // Een maat die de specialist uit het gesprek schatte, laat de regisseur staan: hij meet zelf niet.
+      if (d.maten && d.maten[key] && !F.has(got.fields[key])) return;
       if (F.has(got.fields[key])) setField(d, key, got.fields[key], 'ai');
       else if (d.origins[key] === 'ai') { delete d.fields[key]; delete d.origins[key]; }
     });
@@ -124,8 +127,39 @@
       if (photo && !photo.roleByHand && typeof f.rol === 'string') photo.role = f.rol;
     });
     d.warnings = (Array.isArray(r.waarschuwingen) ? r.waarschuwingen : []).slice(0, 5);
+    // Een melding over de soort: blijft staan (met wanneer hij getoond is) zolang de AI dezelfde soort meldt.
+    // Een eerder getoonde melding die nu verdwijnt of verandert, gaat naar de geschiedenis: ook dan is vastgelegd
+    // dat Nikki gewaarschuwd werd en doorging.
+    var kind = F.MELDINGEN[r.soortmelding] ? r.soortmelding : null;
+    if (d.melding && d.melding.getoond && d.melding.soort !== kind) d.meldingen = (d.meldingen || []).concat([d.melding]).slice(-10);
+    d.melding = !kind ? null : d.melding && d.melding.soort === kind ? d.melding : { soort: kind, getoond: null, weg: null };
     d.ai = { soort: r.soort || '', velden: r.velden || {}, haakjes: Array.isArray(r.haakjes) ? r.haakjes : [], model: r.model || '' };
     mainPhoto(d);
+  }
+  // Wat er bij opslaan mee gaat als AI-verslag (alleen beheer): het voorstel van de regisseur, en een
+  // getoonde soortmelding met wanneer Nikki hem zag, wegtikte en toch opsloeg.
+  // Een gegeven uit een gesprek. Een maat die de AI zelf schatte, blijft van de AI (met marge) en overschrijft
+  // nooit wat Nikki zelf invulde; wat Nikki zei of bevestigde is van haar. Geeft true als het veld is gezet.
+  function talkField(d, key, value, size) {
+    var guess = !!(size && size.bron === 'schatting');
+    if (guess && d.origins[key] === 'mens') return false;
+    setField(d, key, value, guess ? 'ai' : 'mens'); measure(d, key, size);
+    return true;
+  }
+  // Marge, zekerheid en bron van een maat (alleen beheer). Na setField, want Nikki's eigen getal wist ze.
+  function measure(d, key, info) {
+    if (!F.BY[key] || F.BY[key].soort !== 'cm' || !info) return;
+    d.maten = d.maten || {}; d.maten[key] = { marge: info.marge, zekerheid: info.zekerheid, bron: info.bron };
+  }
+  function aiRecord(d, now) {
+    var sizes = d.maten && Object.keys(d.maten).length ? d.maten : null;
+    var shown = (d.meldingen || []).concat(d.melding && d.melding.getoond ? [d.melding] : []);
+    if (!d.ai && !shown.length && !sizes) return d.ai;
+    var out = Object.assign({}, d.ai || {});
+    if (sizes) out.maten = sizes;
+    // Alle getoonde soortmeldingen, ook eerdere, met wanneer Nikki ze zag, wegtikte en toch opsloeg.
+    if (shown.length) out.soortmeldingen = shown.map(function (m) { return { soort: m.soort, getoond: m.getoond, weg: m.weg, opgeslagen: now }; });
+    return out;
   }
   // Eén hoofdfoto: die Nikki koos, anders de voorkant, anders de eerste foto die de boetiek in mag.
   function mainPhoto(d) {
@@ -170,5 +204,5 @@
     return { hooks: hooks, messages: messages.slice(-500), corrections: corrections.slice(-500), origins: origins };
   }
   root.GSFHaakjes.hooks = { CATEGORIES: CATEGORIES, MAX_HOOKS: MAX_HOOKS, uuid: uuid, draft: draft, find: find, onPhoto: onPhoto, add: add, edit: edit, touch: touch, remove: remove, tidy: tidy, say: say, recent: recent,
-    finding: finding, setField: setField, merge: merge, mainPhoto: mainPhoto, removePhoto: removePhoto, payload: payload };
+    finding: finding, setField: setField, merge: merge, mainPhoto: mainPhoto, removePhoto: removePhoto, payload: payload, aiRecord: aiRecord, measure: measure, talkField: talkField };
 })(typeof window !== 'undefined' ? window : globalThis);

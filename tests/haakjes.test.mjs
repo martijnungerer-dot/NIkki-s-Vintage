@@ -145,3 +145,58 @@ test('the regisseur can say where it doubts; the doubt stays only on what is sti
   assert.deepEqual(d.twijfel,[],'a doubt about a field Nikki owns is not shown');
   assert.deepEqual(F.fromRegisseur({bontsoort:'Nerts'},'bontsoort').twijfel,[],'a doubt list must be a list');
 });
+
+test('a possibly protected or banned species gives a fixed warning that blocks nothing and is recorded on save',()=>{
+  const d=start();
+  H.merge(d,{...answer,soortmelding:'cites'},['p1','p2']);
+  assert.deepEqual(d.melding,{soort:'cites',getoond:null,weg:null});
+  assert.match(F.MELDINGEN.cites,/1947/);assert.match(F.MELDINGEN['honden-kattenbont'],/EU/);
+  d.melding.getoond=1000;H.merge(d,{...answer,soortmelding:'cites'},['p1','p2']);
+  assert.equal(d.melding.getoond,1000,'the same alert keeps when it was shown');
+  H.setField(d,'prijs',100,'mens');H.setField(d,'chest',54,'mens');H.setField(d,'length',90,'mens');
+  assert.deepEqual(F.missing(d.fields,d.photos),[],'the alert never adds a required step');
+  d.melding.weg=2000;
+  const ai=H.aiRecord(d,3000);
+  assert.deepEqual(ai.soortmeldingen,[{soort:'cites',getoond:1000,weg:2000,opgeslagen:3000}]);
+  assert.equal(ai.soort,'jas','the regisseur record stays');
+  // A new look that no longer warns, or warns about something else, keeps the earlier warning (Codex review #79).
+  H.merge(d,{...answer,soortmelding:'onzin'},['p1','p2']);assert.equal(d.melding,null);
+  assert.deepEqual(H.aiRecord(d,4000).soortmeldingen,[{soort:'cites',getoond:1000,weg:2000,opgeslagen:4000}]);
+  H.merge(d,{...answer,soortmelding:'honden-kattenbont'},['p1','p2']);
+  assert.deepEqual(H.aiRecord(d,5000).soortmeldingen.map(m=>m.soort),['cites'],'a warning not yet shown is not recorded');
+  d.melding.getoond=4500;
+  assert.deepEqual(H.aiRecord(d,5000).soortmeldingen.map(m=>m.soort),['cites','honden-kattenbont']);
+  const quiet=start();H.merge(quiet,{...answer,soortmelding:'cites'},['p1','p2']);
+  assert.equal(H.aiRecord(quiet,1).soortmeldingen,undefined,'never shown, nothing recorded');
+});
+
+test('measurements in any unit, with margin and certainty kept for staff only (AI-SAMENWERKING, 14 December 2026)',()=>{
+  assert.equal(F.parse('chest','21 inch'),53.3);assert.equal(F.parse('chest','21"'),53.3);assert.equal(F.parse('length','38,5 in'),97.8);
+  assert.equal(F.parse('chest','54 cm'),54);assert.equal(F.parse('chest','2 inch'),undefined,'5 cm is not a coat measurement');
+  assert.deepEqual(F.fromTalkMaten({borst:{marge:2,zekerheid:'middel',bron:'schatting'},mouw:{marge:99,zekerheid:'heel',bron:'?'},onbekend:{}}),
+    {chest:{marge:2,zekerheid:'middel',bron:'schatting'},sleeve:{marge:null,zekerheid:null,bron:'nikki'}});
+  const d=start();
+  H.setField(d,'chest',54,'ai');H.measure(d,'chest',{marge:2,zekerheid:'middel',bron:'schatting'});
+  assert.equal(d.origins.chest,'ai');assert.deepEqual(H.aiRecord(d,1).maten,{chest:{marge:2,zekerheid:'middel',bron:'schatting'}});
+  H.measure(d,'prijs',{marge:1});assert.equal(d.maten.prijs,undefined,'only measurements have a margin');
+  H.merge(d,{velden:{kleur:{waarde:'Zwart'}}},[]);
+  assert.equal(d.fields.chest,54,'a new look by the regisseur keeps the specialist\'s estimate');assert.equal(d.maten.chest.marge,2);
+  H.setField(d,'chest',55,'mens');
+  assert.equal(H.talkField(d,'chest',52,{marge:2,zekerheid:'laag',bron:'schatting'}),false);
+  assert.equal(d.fields.chest,55,'an AI estimate never overwrites Nikki\'s own measurement');assert.equal(d.origins.chest,'mens');
+  assert.equal(H.talkField(d,'length',90,{marge:3,zekerheid:'middel',bron:'schatting'}),true);assert.equal(d.origins.length,'ai');
+  assert.equal(H.talkField(d,'length',92,{marge:null,zekerheid:null,bron:'nikki'}),true);assert.equal(d.origins.length,'mens');
+  assert.equal(d.maten.chest,undefined,'Nikki\'s own number has no margin from the AI');assert.equal(H.aiRecord(d,1).maten.chest,undefined);
+});
+
+test('a doubtful species, brand or period reaches the boutique only as "Vermoedelijk …", never in a composed title (Codex review #78)',()=>{
+  const fields={bont:'Ja',materiaal:'Bont',bontsoort:'Vos',lengte:'Lang',merk:'Dior',periode:'Jaren 70',titel:'Lange vossenjas',prijs:100,chest:54,length:90};
+  const origins={bont:'ai',materiaal:'ai',bontsoort:'ai',lengte:'ai',merk:'ai',periode:'ai',titel:'ai'};
+  const sure=F.answers(fields,[],origins);
+  assert.equal(sure.bontsoort,'Vos');assert.equal(sure.titel,'Lange vossenjas');
+  const unsure=F.answers(fields,['bontsoort','merk'],origins);
+  assert.equal(unsure.bontsoort,'Vermoedelijk vos');assert.equal(unsure.merk,'Vermoedelijk dior');assert.equal(unsure.periode,'Jaren 70');
+  assert.equal(unsure.titel,'Lange jas','the AI title with the doubtful species is composed again without it');
+  assert.equal(I.product(unsure,'x',[]).species,'Vermoedelijk vos');
+  assert.equal(F.answers(fields,['bontsoort'],{...origins,titel:'mens'}).titel,'Lange vossenjas','Nikki\'s own title stays');
+});

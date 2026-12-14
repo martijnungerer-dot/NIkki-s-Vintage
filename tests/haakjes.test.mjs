@@ -170,6 +170,25 @@ test('a possibly protected or banned species gives a fixed warning that blocks n
   assert.equal(H.aiRecord(quiet,1).soortmeldingen,undefined,'never shown, nothing recorded');
 });
 
+test('measurements in any unit, with margin and certainty kept for staff only (AI-SAMENWERKING, 14 December 2026)',()=>{
+  assert.equal(F.parse('chest','21 inch'),53.3);assert.equal(F.parse('chest','21"'),53.3);assert.equal(F.parse('length','38,5 in'),97.8);
+  assert.equal(F.parse('chest','54 cm'),54);assert.equal(F.parse('chest','2 inch'),undefined,'5 cm is not a coat measurement');
+  assert.deepEqual(F.fromTalkMaten({borst:{marge:2,zekerheid:'middel',bron:'schatting'},mouw:{marge:99,zekerheid:'heel',bron:'?'},onbekend:{}}),
+    {chest:{marge:2,zekerheid:'middel',bron:'schatting'},sleeve:{marge:null,zekerheid:null,bron:'nikki'}});
+  const d=start();
+  H.setField(d,'chest',54,'ai');H.measure(d,'chest',{marge:2,zekerheid:'middel',bron:'schatting'});
+  assert.equal(d.origins.chest,'ai');assert.deepEqual(H.aiRecord(d,1).maten,{chest:{marge:2,zekerheid:'middel',bron:'schatting'}});
+  H.measure(d,'prijs',{marge:1});assert.equal(d.maten.prijs,undefined,'only measurements have a margin');
+  H.merge(d,{velden:{kleur:{waarde:'Zwart'}}},[]);
+  assert.equal(d.fields.chest,54,'a new look by the regisseur keeps the specialist\'s estimate');assert.equal(d.maten.chest.marge,2);
+  H.setField(d,'chest',55,'mens');
+  assert.equal(H.talkField(d,'chest',52,{marge:2,zekerheid:'laag',bron:'schatting'}),false);
+  assert.equal(d.fields.chest,55,'an AI estimate never overwrites Nikki\'s own measurement');assert.equal(d.origins.chest,'mens');
+  assert.equal(H.talkField(d,'length',90,{marge:3,zekerheid:'middel',bron:'schatting'}),true);assert.equal(d.origins.length,'ai');
+  assert.equal(H.talkField(d,'length',92,{marge:null,zekerheid:null,bron:'nikki'}),true);assert.equal(d.origins.length,'mens');
+  assert.equal(d.maten.chest,undefined,'Nikki\'s own number has no margin from the AI');assert.equal(H.aiRecord(d,1).maten.chest,undefined);
+});
+
 test('a doubtful species, brand or period reaches the boutique only as "Vermoedelijk …", never in a composed title (Codex review #78)',()=>{
   const fields={bont:'Ja',materiaal:'Bont',bontsoort:'Vos',lengte:'Lang',merk:'Dior',periode:'Jaren 70',titel:'Lange vossenjas',prijs:100,chest:54,length:90};
   const origins={bont:'ai',materiaal:'ai',bontsoort:'ai',lengte:'ai',merk:'ai',periode:'ai',titel:'ai'};

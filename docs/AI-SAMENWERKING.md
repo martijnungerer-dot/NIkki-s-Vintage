@@ -52,6 +52,5 @@ Herkomst wordt vanzelf vastgelegd. Een haakje of gegeven is `ai` tot Nikki het a
 
 ## Nog aan te passen in de code
 
-Deze punten volgen de oude regel nog. Ze komen elk in een eigen kleine PR:
+Dit volgt de oude regel nog:
 - Het oude Nieuw stuk (`app/intake/`, `supabase/functions/begrijp`, `analyse`): "Raad niets", "zelf gecontroleerd" en de Klopt-tik. Dit vervalt met het uitfaseren van het oude scherm.
-- Marge en zekerheid bij maten.

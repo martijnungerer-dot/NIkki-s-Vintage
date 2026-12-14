@@ -11,6 +11,10 @@ Korte logboekregels, nieuwste bovenaan. Alleen gecontroleerde feiten; plannen st
 
 ## Logboek
 
+### 14 december 2026 — maten in elke eenheid, met marge (PR, niet uitgerold)
+- Haakjes-intake: inches worden omgerekend naar cm. De functie `haakje` geeft per maat marge, zekerheid en bron. Een schatting van de AI blijft `ai` en toont "±". Marge en zekerheid staan in het AI-verslag (alleen beheer). Geen migratie.
+- Gecontroleerd: `npm test` 140/140 (3 nieuwe of aangepaste tests falen op de oude code), `npm run test:browser`, `npm run check`.
+
 ### 14 december 2026 — melding bij beschermde soorten (PR, niet uitgerold)
 - Haakjes-intake: de regisseur geeft `soortmelding` (`geen`, `honden-kattenbont` of `cites`). Het scherm toont een vaste tekst met de mogelijke gevolgen. Die blokkeert niets en wordt bij opslaan vastgelegd in het AI-verslag (alleen beheer). Geen migratie.
 - Gecontroleerd: `npm test` 138/138, `tests/haakjes-browser.cjs` op 390 en 320 px.

@@ -29,6 +29,8 @@ Open punt en cursieve tekst: voorstel van de AI dat nog niemand heeft bekeken. G
 
 - **Soortmelding:** lijkt het bont mogelijk van hond of kat, of van een CITES-soort, dan zegt de regisseur dat (`soortmelding`). Het scherm toont dan een vaste tekst met de mogelijke gevolgen; de AI schrijft die tekst niet zelf. Nikki kan de melding wegtikken en gewoon opslaan. Wanneer de melding te zien was, wanneer ze hem wegtikte en wanneer ze opsloeg, gaat mee in het AI-verslag (`garment_private.ai_suggestion`, alleen beheer), ook voor een eerdere melding als de AI later opnieuw kijkt. De teksten staan in `app/haakjes/fields.js` (`MELDINGEN`) en laat Martijn vóór de lancering nakijken.
 
+- **Maten:** Nikki mag een maat in cm of inches geven (`21 inch` wordt 53,3 cm). In een gesprek mag de specialist ook zelf een maat schatten, bijvoorbeeld van een foto met een meetlint. Hij geeft dan per maat een marge, een zekerheid en een bron (`nikki` of `schatting`). Een schatting blijft van de AI en staat als bijvoorbeeld "54 cm ±2" in de lijst. Marge en zekerheid gaan mee in het AI-verslag (alleen beheer); de winkel krijgt alleen de maat in cm. Typt Nikki zelf een getal, dan vervalt de marge.
+
 | Soortmelding, 390 px | 320 px |
 | --- | --- |
 | ![Melding](../screenshots/haakjes-intake/melding-390.png) | ![Melding](../screenshots/haakjes-intake/melding-320.png) |

@@ -166,8 +166,11 @@
     }).then(function (answer) {
       if (gen !== generation || control.signal.aborted) return;
       H.say(list, 'ai', answer.antwoord, answer.model);
-      var got = F.fromTalk(answer.velden), set = [];
-      Object.keys(got).forEach(function (k) { H.setField(d, k, got[k], 'mens'); set.push(F.BY[k].label + ' ' + F.show(k, got[k])); });
+      var got = F.fromTalk(answer.velden), sizes = F.fromTalkMaten(answer.maten), set = [];
+      Object.keys(got).forEach(function (k) {
+        if (!H.talkField(d, k, got[k], sizes[k])) return;
+        set.push(F.BY[k].label + ' ' + F.show(k, got[k]) + (sizes[k] && sizes[k].marge ? ' ±' + String(sizes[k].marge).replace('.', ',') : ''));
+      });
       if (hook) { if (answer.bevinding) H.finding(d, ref, answer.bevinding); if (answer.waarde) H.edit(d, ref, { waarde: answer.waarde }); }
       ui.gezet = set.length ? 'Ingevuld: ' + set.join(', ') : '';
     }).catch(function (error) {
@@ -264,7 +267,7 @@
     F.active(d.fields).forEach(function (def) {
       var key = def.key, value = key === 'titel' ? F.title(d.fields) : d.fields[key], has = F.has(value);
       var state = has ? (d.origins[key] === 'mens' ? 'mens' : 'ai') : def.nodig ? 'nodig' : 'leeg';
-      var text = F.show(key, value), doubt = state === 'ai' && (d.twijfel || []).indexOf(key) >= 0;
+      var size = (d.maten || {})[key], text = F.show(key, value) + (has && size && size.marge ? ' ±' + String(size.marge).replace('.', ',') : ''), doubt = state === 'ai' && (d.twijfel || []).indexOf(key) >= 0;
       var pill = button('pill', null, { 'data-field': key, 'data-state': state, 'data-twijfel': String(doubt), 'aria-pressed': String(key === openKey),
         'aria-label': def.label + (has ? ': ' + text : '') + (state === 'nodig' ? ', nog nodig' : doubt ? ', voorstel, de AI twijfelt' : state === 'ai' ? ', voorstel, nog niet bekeken' : '') }, function () { openField(key); });
       pill.append(el('span', 'k', def.label)); if (has) pill.append(el('span', 'v', text.length > 60 ? text.slice(0, 57) + '…' : text));

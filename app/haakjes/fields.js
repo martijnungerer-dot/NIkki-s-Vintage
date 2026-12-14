@@ -96,10 +96,18 @@
     });
     return out;
   }
-  // De antwoorden in de vorm van Nieuw stuk, voor GSFIntake.product.
-  function answers(fields) {
+  // Wat in de winkel als feit mag staan (docs/AI-SAMENWERKING.md, grens 2): een bontsoort, merk of periode
+  // waarover de AI twijfelt en die Nikki niet zelf zette, wordt "Vermoedelijk …" en komt niet in een
+  // samengestelde titel. Zo'n twijfel staat in doubt (de veldsleutels), alleen voor velden met herkomst ai.
+  var CLAIMS = ['bontsoort', 'merk', 'periode'];
+  function answers(fields, doubt, origins) {
+    var unsure = CLAIMS.filter(function (k) { return has(fields[k]) && (doubt || []).indexOf(k) >= 0; });
+    var plain = {}; Object.keys(fields).forEach(function (k) { if (unsure.indexOf(k) < 0) plain[k] = fields[k]; });
     var A = {}; DEFS.forEach(function (d) { if (has(fields[d.key])) A[d.key] = fields[d.key]; });
-    A.titel = title(fields);
+    unsure.forEach(function (k) { A[k] = 'Vermoedelijk ' + String(fields[k]).charAt(0).toLowerCase() + String(fields[k]).slice(1); });
+    // Een eigen titel van Nikki blijft; een titel van de AI met een twijfelachtige soort wordt opnieuw samengesteld.
+    var ownTitle = has(fields.titel) && !(unsure.length && (origins || {}).titel === 'ai');
+    A.titel = ownTitle ? String(fields.titel) : I.composeTitle(plain);
     if (!Array.isArray(A.bijzonderheden)) A.bijzonderheden = [];
     return A;
   }

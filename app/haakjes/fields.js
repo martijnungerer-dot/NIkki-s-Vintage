@@ -1,8 +1,8 @@
 // Haakjes-intake: de productvelden. Welke er zijn, wat er nog ontbreekt, en snel begrijpen van wat Nikki typt
 // zonder dat er een model aan te pas komt. Zuivere functies; de vertaling naar het productcontract blijft
 // die van Nieuw stuk (GSFIntake.product in app/intake/steps.js), zodat er één contract is.
-// Regels: maten in cm, een ontbrekende maat is null; de bontsoort komt alleen van Nikki (een voorstel van
-// de AI wordt nooit vanzelf ingevuld); niets verzinnen.
+// Regels: maten in cm, een ontbrekende maat is null; niets verzinnen. De AI vult alles in wat hij ziet, ook
+// de bontsoort (docs/AI-SAMENWERKING.md); waar hij twijfelt staat dat erbij.
 (function (root) {
   var I = root.GSFIntake;
   // soort: 'keuze' = één uit een vaste lijst; 'lijst' = één uit een lijst of eigen woord; 'meer' = meerdere;
@@ -27,6 +27,8 @@
     { key: 'beschrijving', label: 'Beschrijving', soort: 'lang' }
   ];
   var BY = {}; DEFS.forEach(function (d) { BY[d.key] = d; });
+  // De velden waarover de regisseur twijfel kan melden (zelfde lijst als supabase/functions/regisseur).
+  var TWIJFEL = ['bont', 'materiaal', 'bontsoort', 'model', 'kleur', 'lengte', 'pasvorm', 'periode', 'merk'];
   // De namen die de serverfuncties gebruiken voor de maten (supabase/functions/haakje).
   var CM = { borst: 'chest', schouder: 'shoulder', mouw: 'sleeve', ruglengte: 'length' };
   function has(v) { return Array.isArray(v) ? v.length > 0 : v !== undefined && v !== null && v !== '' && v !== I.SKIP; }
@@ -71,14 +73,14 @@
     if (def.soort === 'cm') return String(value).replace('.', ',') + ' cm';
     return Array.isArray(value) ? value.join(', ') : String(value);
   }
-  // Voorstellen van de regisseur (supabase/functions/regisseur) naar veldsleutels. De bontsoort blijft een
-  // voorstel: die wordt pas een waarde als Nikki hem kiest.
-  function fromRegisseur(velden) {
-    var out = { fields: {}, suggest: {} }, v = velden || {};
-    ['bont', 'materiaal', 'model', 'kleur', 'lengte', 'pasvorm', 'periode', 'merk', 'titel', 'beschrijving'].forEach(function (k) { if (typeof v[k] === 'string' && v[k].trim()) out.fields[k] = v[k].trim(); });
+  // Voorstellen van de regisseur (supabase/functions/regisseur) naar veldsleutels. Alles wordt ingevuld met
+  // herkomst "ai", ook de bontsoort; twijfel = de velden waarover de regisseur zelf twijfelt.
+  function fromRegisseur(velden, twijfel) {
+    var out = { fields: {}, twijfel: [] }, v = velden || {};
+    ['bont', 'materiaal', 'bontsoort', 'model', 'kleur', 'lengte', 'pasvorm', 'periode', 'merk', 'titel', 'beschrijving'].forEach(function (k) { if (typeof v[k] === 'string' && v[k].trim()) out.fields[k] = v[k].trim(); });
     if (Array.isArray(v.bijzonderheden) && v.bijzonderheden.length) out.fields.bijzonderheden = v.bijzonderheden.filter(function (x) { return typeof x === 'string' && x.trim(); }).slice(0, 30);
     if (I.LISTS.bont.indexOf(out.fields.bont) < 0) delete out.fields.bont;
-    if (typeof v.bontsoort === 'string' && v.bontsoort.trim()) out.suggest.bontsoort = v.bontsoort.trim();
+    out.twijfel = (Array.isArray(twijfel) ? twijfel : []).filter(function (k, i, all) { return TWIJFEL.indexOf(k) >= 0 && all.indexOf(k) === i && has(out.fields[k]); });
     return out;
   }
   // Wat uit een gesprek komt (supabase/functions/haakje): Nikki heeft het zelf gezegd, dus het telt als haar antwoord.

@@ -24,7 +24,12 @@ Open punt en cursieve tekst: voorstel van de AI dat nog niemand heeft bekeken. G
 
 - **Coördinaten** van een haakje zijn een plek op de foto tussen 0 en 1, nooit pixels. Alleen `app/haakjes/layout.js` rekent om naar het scherm, en alleen om te tekenen.
 - **Herkomst:** `ai` tot Nikki het haakje aanpast of er een gesprek over begint, daarna `mens`. Voor gegevens geldt hetzelfde. Geen extra klik.
-- **Bontsoort:** de regisseur stelt een soort voor; die staat nu nog onder "Nog nodig" tot Nikki kiest. Volgens de grondregels van 14 december 2026 wordt dat een gewoon voorstel ([AI-SAMENWERKING.md](../AI-SAMENWERKING.md), nog aan te passen in de code).
+- **Bontsoort** is een gewoon veld: de regisseur vult hem in met herkomst `ai`, net als de rest ([AI-SAMENWERKING.md](../AI-SAMENWERKING.md)). Alleen als hij niets kon zien, staat hij onder "Nog nodig", want een bontstuk heeft een soort nodig.
+- **Twijfel:** de regisseur noemt de velden waarover hij twijfelt (`twijfel`). Zo'n veld krijgt een vraagteken, tot Nikki het aanpast of erover praat. Bij gegevens van Nikki geldt geen twijfel.
+
+| Gegevens met twijfel, 390 px | 320 px |
+| --- | --- |
+| ![Gegevens](../screenshots/haakjes-intake/gegevens-390.png) | ![Gegevens](../screenshots/haakjes-intake/gegevens-320.png) |
 - **Alleen de regisseur start vanzelf**, ruim een seconde na de laatste foto, en opnieuw als er foto's bijkomen. Een foto weghalen start hem niet. Alles van Nikki blijft staan; alleen onaangeraakte voorstellen worden vervangen, en een weggehaald voorstel komt niet terug.
 - **De specialist** (gesprek) start alleen als Nikki iets stuurt of op "Wat zie je?" tikt. Hij krijgt een uitsnede rond het haakje, de bekende gegevens en het gesprek tot dan toe.
 - **Geen rommel:** tot het opslaan staat alles alleen in het concept op het toestel (IndexedDB `gsf-haakjes`). Opslaan schrijft stuk, haakjes, gesprekken en correcties in één transactie; mislukt er iets, dan is er niets geschreven. De serverfuncties bewaren niets.

@@ -13,7 +13,7 @@
   }
   function line(v, max) { return String(v === undefined || v === null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max); }
   function draft(id) {
-    return { id: id || uuid(), at: Date.now(), soort: '', photos: [], hooks: [], fields: {}, origins: {}, suggest: {}, topics: {}, corrections: [], dismissed: [], ai: null, warnings: [] };
+    return { id: id || uuid(), at: Date.now(), soort: '', photos: [], hooks: [], fields: {}, origins: {}, topics: {}, corrections: [], dismissed: [], ai: null, warnings: [], twijfel: [] };
   }
   function find(d, id) { return d.hooks.filter(function (h) { return h.id === id; })[0] || null; }
   function onPhoto(d, photo) { return d.hooks.filter(function (h) { return h.photo === photo; }); }
@@ -84,6 +84,7 @@
     if (origin === 'mens') {
       if (wasAi || d.corrections.some(function (c) { return c.ref === 'veld:' + key; })) correct(d, 'veld:' + key, 'veld', { veld: key, waarde: wasAi ? was : undefined }, { veld: key, waarde: F.has(value) ? value : null });
       if (F.has(value)) d.origins[key] = 'mens'; else delete d.origins[key];
+      if (Array.isArray(d.twijfel)) d.twijfel = d.twijfel.filter(function (k) { return k !== key; });
     } else if (F.has(value)) d.origins[key] = 'ai';
     if (key === 'bont') {
       // Helemaal bont en nog geen materiaal: dan is het materiaal bont. Zonder bont vervalt de bontsoort.
@@ -94,7 +95,7 @@
   // Het antwoord van de regisseur verwerken. photoIds: de foto's in de volgorde waarin ze zijn verstuurd.
   // Alles van Nikki (herkomst 'mens') blijft staan; alleen onaangeraakte AI-voorstellen worden vervangen.
   function merge(d, result, photoIds) {
-    var r = result || {}, got = F.fromRegisseur(r.velden);
+    var r = result || {}, got = F.fromRegisseur(r.velden, r.twijfel);
     if (typeof r.soort === 'string' && r.soort.trim()) d.soort = r.soort.trim().slice(0, 40);
     F.DEFS.forEach(function (def) {
       var key = def.key;
@@ -102,7 +103,8 @@
       if (F.has(got.fields[key])) setField(d, key, got.fields[key], 'ai');
       else if (d.origins[key] === 'ai') { delete d.fields[key]; delete d.origins[key]; }
     });
-    d.suggest = got.suggest;
+    // Twijfel geldt alleen voor wat nog van de AI is; wat Nikki zelf zette valt erbuiten.
+    d.twijfel = got.twijfel.filter(function (k) { return d.origins[k] === 'ai'; });
     d.hooks = d.hooks.filter(function (h) { return h.herkomst === 'mens' || photoIds.indexOf(h.photo) < 0; });
     var close = function (a, b) { return a.photo === b.photo && Math.abs(a.x - b.x) < NEAR && Math.abs(a.y - b.y) < NEAR; };
     (Array.isArray(r.haakjes) ? r.haakjes : []).forEach(function (h) {

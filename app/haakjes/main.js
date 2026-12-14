@@ -256,10 +256,12 @@
     F.active(d.fields).forEach(function (def) {
       var key = def.key, value = key === 'titel' ? F.title(d.fields) : d.fields[key], has = F.has(value);
       var state = has ? (d.origins[key] === 'mens' ? 'mens' : 'ai') : def.nodig ? 'nodig' : 'leeg';
-      var text = F.show(key, value);
-      var pill = button('pill', null, { 'data-field': key, 'data-state': state, 'aria-pressed': String(key === openKey),
-        'aria-label': def.label + (has ? ': ' + text : '') + (state === 'nodig' ? ', nog nodig' : state === 'ai' ? ', voorstel, nog niet bekeken' : '') }, function () { openField(key); });
+      var text = F.show(key, value), doubt = state === 'ai' && (d.twijfel || []).indexOf(key) >= 0;
+      var pill = button('pill', null, { 'data-field': key, 'data-state': state, 'data-twijfel': String(doubt), 'aria-pressed': String(key === openKey),
+        'aria-label': def.label + (has ? ': ' + text : '') + (state === 'nodig' ? ', nog nodig' : doubt ? ', voorstel, de AI twijfelt' : state === 'ai' ? ', voorstel, nog niet bekeken' : '') }, function () { openField(key); });
       pill.append(el('span', 'k', def.label)); if (has) pill.append(el('span', 'v', text.length > 60 ? text.slice(0, 57) + '…' : text));
+      // Twijfel van de AI is zichtbaar als een vraagteken, zonder woorden (docs/AI-SAMENWERKING.md).
+      if (doubt) pill.append(el('span', 'twijfel', '?', { 'aria-hidden': 'true' }));
       groups[state].push(pill);
     });
     if (groups.nodig.length) box.append(el('h2', null, 'Nog nodig'));
@@ -315,16 +317,13 @@
       var chips = el('div', 'chips'), options = F.options(key, words), many = def.soort === 'meer', chosen = many ? (Array.isArray(value) ? value : []) : [value];
       // Wat al gekozen is maar niet in de lijst staat (een eigen woord, of een voorstel van de AI) staat er ook bij.
       chosen.forEach(function (v) { if (F.has(v) && options.indexOf(v) < 0) options = [v].concat(options); });
-      var hint = d.suggest[key];
-      if (hint && !F.has(value)) { options = options.filter(function (o) { return o !== hint; }); options.unshift(hint); }
       options.forEach(function (option) {
         var on = chosen.indexOf(option) >= 0, chip = button('chip', null, { 'data-value': option, 'aria-pressed': String(on) }, function () {
           if (many) set(on ? chosen.filter(function (v) { return v !== option; }) : chosen.concat([option]), true);
           else set(option);
         });
         chip.append(el('b', null, option));
-        // De bontsoort komt alleen van Nikki: het idee van de AI is een voorstel dat ze zelf moet kiezen.
-        if (option === hint && !F.has(value)) { chip.dataset.origin = 'ai'; chip.append(el('small', null, 'voorstel')); }
+        if (on && d.origins[key] === 'ai') chip.dataset.origin = 'ai';
         chips.append(chip);
       });
       form.append(chips);

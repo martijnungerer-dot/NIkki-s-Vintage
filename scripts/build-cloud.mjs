@@ -11,7 +11,7 @@ if(config.supabasePublishableKey){
 }
 const patchShop=(text,anchor,replacement,count=1)=>replaceExactly(text,anchor,replacement,{file:'cloud store (concept/ontdekken-optie-b.html)',count});
 // Nieuw stuk is its own source under app/intake/ (Martijn, 12 and 15 November 2026): a conversation
-// with one question at a time. The older prototype (concept/intake-prototype.html) is no longer used here.
+// with one question at a time.
 const part=(text,marker,replacement)=>{
   if(text.split(marker).length!==2)throw Error('[build] app/intake/intake.html: expected one '+marker);
   return text.replace(marker,()=>replacement);

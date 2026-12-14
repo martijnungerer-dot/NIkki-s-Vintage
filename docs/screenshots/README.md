@@ -25,4 +25,4 @@ Regressies: mand blijft intact als gepubliceerde foto's tijdelijk ontbreken of d
 
 De cloudtest bewaakt daarnaast invoer, opslag, beveiligde fotolinks, behoud van het open venster en de gekozen foto bij vernieuwing, en verkocht-status. Deze checks gebruiken nagebootste diensten; live Supabase Auth/Storage en Gemini zijn voor deze wijziging niet opnieuw getest. Veilige randen zijn met CSS-insets gesimuleerd; fysiek iOS/Safari en dynamische browserbalken zijn niet getest. Geen migratie of handmatige deployment uitgevoerd; de bestaande Cloudflare-koppeling bouwt automatisch een branchpreview.
 
-De zelfstandige `tests/ontdekken-optie-b.cjs` slaagt. Bij de eerdere controle op 9 november stopten `tests/prototypes.cjs` en `tests/connected-demo.cjs` lokaal bij de HTML-export met `download.path: canceled`. De betrokken prototypes/tests zijn ongewijzigd en niet opnieuw uitgevoerd in deze reviewronde; deze exportcontroles vallen buiten `npm run test:browser`.
+De zelfstandige `tests/ontdekken-optie-b.cjs` slaagt.

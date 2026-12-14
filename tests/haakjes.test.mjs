@@ -179,6 +179,8 @@ test('measurements in any unit, with margin and certainty kept for staff only (A
   H.setField(d,'chest',54,'ai');H.measure(d,'chest',{marge:2,zekerheid:'middel',bron:'schatting'});
   assert.equal(d.origins.chest,'ai');assert.deepEqual(H.aiRecord(d,1).maten,{chest:{marge:2,zekerheid:'middel',bron:'schatting'}});
   H.measure(d,'prijs',{marge:1});assert.equal(d.maten.prijs,undefined,'only measurements have a margin');
+  H.merge(d,{velden:{kleur:{waarde:'Zwart'}}},[]);
+  assert.equal(d.fields.chest,54,'a new look by the regisseur keeps the specialist\'s estimate');assert.equal(d.maten.chest.marge,2);
   H.setField(d,'chest',55,'mens');
-  assert.equal(d.maten.chest,undefined,'Nikki\'s own number has no margin from the AI');assert.equal(H.aiRecord(d,1),null);
+  assert.equal(d.maten.chest,undefined,'Nikki\'s own number has no margin from the AI');assert.equal(H.aiRecord(d,1).maten,undefined);
 });

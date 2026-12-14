@@ -101,6 +101,8 @@
     F.DEFS.forEach(function (def) {
       var key = def.key;
       if (d.origins[key] === 'mens') return;
+      // Een maat die de specialist uit het gesprek schatte, laat de regisseur staan: hij meet zelf niet.
+      if (d.maten && d.maten[key] && !F.has(got.fields[key])) return;
       if (F.has(got.fields[key])) setField(d, key, got.fields[key], 'ai');
       else if (d.origins[key] === 'ai') { delete d.fields[key]; delete d.origins[key]; }
     });

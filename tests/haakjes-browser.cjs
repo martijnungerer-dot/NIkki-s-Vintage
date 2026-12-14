@@ -164,7 +164,7 @@ async function sizes(h,label){
       assert.equal(saved.p_hooks.origins.kleur,'mens');assert.equal(saved.p_hooks.origins.materiaal,'ai');assert.equal(saved.p_hooks.origins.bontsoort,'mens');
       assert.equal(saved.p_ai.model,'test-regisseur');
       // The shown species alert is recorded with the piece, staff only: when shown, closed and saved anyway.
-      assert.equal(saved.p_ai.soortmelding.soort,'cites');for(const k of ['getoond','weg','opgeslagen'])assert.equal(typeof saved.p_ai.soortmelding[k],'number',k);
+      assert.equal(saved.p_ai.soortmeldingen[0].soort,'cites');for(const k of ['getoond','weg','opgeslagen'])assert.equal(typeof saved.p_ai.soortmeldingen[0][k],'number',k);
       // The draft is gone from this device and the screen is empty for the next piece.
       await page.frameLocator('#haakjes').locator('#pick').waitFor({state:'attached'});
       assert.equal(await page.evaluate(()=>document.getElementById('haakjes').contentWindow.NikkiHaakjes.draftCount()),0);

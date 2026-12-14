@@ -13,7 +13,7 @@
   }
   function line(v, max) { return String(v === undefined || v === null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max); }
   function draft(id) {
-    return { id: id || uuid(), at: Date.now(), soort: '', photos: [], hooks: [], fields: {}, origins: {}, topics: {}, corrections: [], dismissed: [], ai: null, warnings: [], twijfel: [], melding: null };
+    return { id: id || uuid(), at: Date.now(), soort: '', photos: [], hooks: [], fields: {}, origins: {}, topics: {}, corrections: [], dismissed: [], ai: null, warnings: [], twijfel: [], melding: null, meldingen: [] };
   }
   function find(d, id) { return d.hooks.filter(function (h) { return h.id === id; })[0] || null; }
   function onPhoto(d, photo) { return d.hooks.filter(function (h) { return h.photo === photo; }); }
@@ -125,7 +125,10 @@
     });
     d.warnings = (Array.isArray(r.waarschuwingen) ? r.waarschuwingen : []).slice(0, 5);
     // Een melding over de soort: blijft staan (met wanneer hij getoond is) zolang de AI dezelfde soort meldt.
+    // Een eerder getoonde melding die nu verdwijnt of verandert, gaat naar de geschiedenis: ook dan is vastgelegd
+    // dat Nikki gewaarschuwd werd en doorging.
     var kind = F.MELDINGEN[r.soortmelding] ? r.soortmelding : null;
+    if (d.melding && d.melding.getoond && d.melding.soort !== kind) d.meldingen = (d.meldingen || []).concat([d.melding]).slice(-10);
     d.melding = !kind ? null : d.melding && d.melding.soort === kind ? d.melding : { soort: kind, getoond: null, weg: null };
     d.ai = { soort: r.soort || '', velden: r.velden || {}, haakjes: Array.isArray(r.haakjes) ? r.haakjes : [], model: r.model || '' };
     mainPhoto(d);
@@ -133,9 +136,11 @@
   // Wat er bij opslaan mee gaat als AI-verslag (alleen beheer): het voorstel van de regisseur, en een
   // getoonde soortmelding met wanneer Nikki hem zag, wegtikte en toch opsloeg.
   function aiRecord(d, now) {
-    if (!d.ai && !d.melding) return d.ai;
+    var shown = (d.meldingen || []).concat(d.melding && d.melding.getoond ? [d.melding] : []);
+    if (!d.ai && !shown.length) return d.ai;
     var out = Object.assign({}, d.ai || {});
-    if (d.melding) out.soortmelding = { soort: d.melding.soort, getoond: d.melding.getoond, weg: d.melding.weg, opgeslagen: now };
+    // Alle getoonde soortmeldingen, ook eerdere, met wanneer Nikki ze zag, wegtikte en toch opsloeg.
+    if (shown.length) out.soortmeldingen = shown.map(function (m) { return { soort: m.soort, getoond: m.getoond, weg: m.weg, opgeslagen: now }; });
     return out;
   }
   // Eén hoofdfoto: die Nikki koos, anders de voorkant, anders de eerste foto die de boetiek in mag.

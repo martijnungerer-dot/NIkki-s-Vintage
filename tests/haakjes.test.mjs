@@ -157,8 +157,15 @@ test('a possibly protected or banned species gives a fixed warning that blocks n
   assert.deepEqual(F.missing(d.fields,d.photos),[],'the alert never adds a required step');
   d.melding.weg=2000;
   const ai=H.aiRecord(d,3000);
-  assert.deepEqual(ai.soortmelding,{soort:'cites',getoond:1000,weg:2000,opgeslagen:3000});
+  assert.deepEqual(ai.soortmeldingen,[{soort:'cites',getoond:1000,weg:2000,opgeslagen:3000}]);
   assert.equal(ai.soort,'jas','the regisseur record stays');
+  // A new look that no longer warns, or warns about something else, keeps the earlier warning (Codex review #79).
   H.merge(d,{...answer,soortmelding:'onzin'},['p1','p2']);assert.equal(d.melding,null);
-  assert.equal(H.aiRecord(d,4000).soortmelding,undefined);
+  assert.deepEqual(H.aiRecord(d,4000).soortmeldingen,[{soort:'cites',getoond:1000,weg:2000,opgeslagen:4000}]);
+  H.merge(d,{...answer,soortmelding:'honden-kattenbont'},['p1','p2']);
+  assert.deepEqual(H.aiRecord(d,5000).soortmeldingen.map(m=>m.soort),['cites'],'a warning not yet shown is not recorded');
+  d.melding.getoond=4500;
+  assert.deepEqual(H.aiRecord(d,5000).soortmeldingen.map(m=>m.soort),['cites','honden-kattenbont']);
+  const quiet=start();H.merge(quiet,{...answer,soortmelding:'cites'},['p1','p2']);
+  assert.equal(H.aiRecord(quiet,1).soortmeldingen,undefined,'never shown, nothing recorded');
 });

@@ -100,6 +100,7 @@ svg { display: block; }
 .pill[data-state=nodig] { border-color: var(--need); border-style: dashed; }
 .pill[data-state=nodig] .k { color: var(--need); }
 .pill[data-state=ai] .v { font-style: italic; color: var(--muted); }
+.pill .twijfel { flex: none; margin-left: auto; font-weight: 600; color: var(--need); }
 .pill[data-state=ai]::before { content: ''; flex: none; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--muted); }
 .pill[aria-pressed=true] { background: var(--chip-on); border-color: var(--fg); border-style: solid; }
 .pills h2 { flex: 0 0 100%; margin: 0; font-size: 16px; font-weight: 400; color: var(--muted); }

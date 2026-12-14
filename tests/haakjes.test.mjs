@@ -90,10 +90,13 @@ test('looking again keeps everything of Nikki and only replaces untouched propos
   d.photos[0].internal=true;H.mainPhoto(d);assert.equal(d.photos.find(p=>p.main).id,'p3');
 });
 
-test('the fur species is never filled in by the AI, and the product contract is the one of Nieuw stuk',()=>{
-  const d=start();H.merge(d,answer,['p1','p2']);
-  assert.equal(d.fields.bontsoort,undefined);assert.equal(d.suggest.bontsoort,'Vos');
-  assert.deepEqual(F.missing(d.fields,d.photos).map(m=>m.key),['bontsoort','prijs','chest','length']);
+test('the AI fills in the fur species like any other field (AI-SAMENWERKING, 14 December 2026); the product contract is the one of Nieuw stuk',()=>{
+  const d=start();H.merge(d,{...answer,velden:{...answer.velden,bontsoort:null}},['p1','p2']);
+  assert.equal(d.fields.bontsoort,undefined,'nothing seen, nothing filled in');
+  assert.deepEqual(F.missing(d.fields,d.photos).map(m=>m.key),['bontsoort','prijs','chest','length'],'a fur piece still needs a species before the boutique');
+  H.merge(d,answer,['p1','p2']);
+  assert.equal(d.fields.bontsoort,'Vos');assert.equal(d.origins.bontsoort,'ai');
+  assert.deepEqual(F.missing(d.fields,d.photos).map(m=>m.key),['prijs','chest','length'],'a species the AI saw is no longer missing');
   assert.deepEqual(F.missing({},[{internal:true}]).map(m=>m.key),['fotos','bont','materiaal','model','kleur','lengte','prijs','chest','length']);
   H.setField(d,'bontsoort','Vos','mens');H.setField(d,'prijs',F.parse('prijs','€ 125,50'),'mens');H.setField(d,'chest',F.parse('chest','56 cm'),'mens');H.setField(d,'length',F.parse('length','100,5'),'mens');
   assert.deepEqual(F.missing(d.fields,d.photos),[]);
@@ -130,4 +133,15 @@ test('conversations: what goes to the specialist stays within the server limits'
   const sentAll=H.payload(d);
   assert.deepEqual(sentAll.messages.map(m=>[m.hook?'haakje':m.topic,m.role,m.model]),[['haakje','mens',null],['haakje','ai','claude-test'],['prijs','mens',null]]);
   assert.equal(sentAll.hooks[0].finding,'Kraag van vossenbont volgens Nikki.');assert.equal(sentAll.hooks[0].origin,'mens');
+});
+
+test('the regisseur can say where it doubts; the doubt stays only on what is still the AI\'s',()=>{
+  const d=start();
+  H.merge(d,{...answer,twijfel:['bontsoort','merk','titel','kleur','bontsoort']},['p1','p2']);
+  assert.deepEqual(d.twijfel,['bontsoort','kleur'],'only known fields that were filled in, once each');
+  H.setField(d,'kleur','Donkerbruin','mens');
+  assert.deepEqual(d.twijfel,['bontsoort'],'what Nikki set herself is no longer a doubt');
+  H.merge(d,{...answer,twijfel:['kleur']},['p1','p2']);
+  assert.deepEqual(d.twijfel,[],'a doubt about a field Nikki owns is not shown');
+  assert.deepEqual(F.fromRegisseur({bontsoort:'Nerts'},'bontsoort').twijfel,[],'a doubt list must be a list');
 });

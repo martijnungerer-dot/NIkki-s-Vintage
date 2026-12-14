@@ -11,6 +11,10 @@ Korte logboekregels, nieuwste bovenaan. Alleen gecontroleerde feiten; plannen st
 
 ## Logboek
 
+### 14 december 2026 — bontsoort als gewoon voorstel (PR, niet uitgerold)
+- Haakjes-intake: de regisseur vult de bontsoort in zoals de andere velden en geeft een lijst `twijfel`; die velden krijgen een vraagteken. Merk mag hij invullen zonder leesbaar label, met twijfel. `supabase/functions/regisseur` gewijzigd, nog niet uitgerold (de haakjesfuncties staan nog niet live).
+- Gecontroleerd: `npm test` 137/137 (3 nieuwe of aangepaste tests falen op de oude code), `tests/haakjes-browser.cjs` op 390 en 320 px.
+
 ### 14 december 2026 — nieuwe AI-grondregels en documenten opgeschoond
 - Martijn: de AI doet het werk, Nikki houdt de regie. Eén tik "Klaar voor de winkel", geen controle per veld. Een melding (geen blokkade) bij beschermde soorten. "Vermoedelijk …" mag in de winkeltekst. Maten in elke eenheid, met marge en zekerheid. Airtable vervalt.
 - Documenten samengevoegd en ingekort. Verwijderd: ACCESS, COLLABORATION, PROJECT, FUNCTIONALITEIT, LEREN-VAN-NIKKI, BEHEER-PLAN, BEHEER-ONTWERPBRIEF, BEHEER-PR-REEKS en de twee verwerkte reviews. Nieuw: [AI-SAMENWERKING.md](AI-SAMENWERKING.md) en [BEHEER.md](BEHEER.md).

@@ -52,8 +52,7 @@ Herkomst wordt vanzelf vastgelegd. Een haakje of gegeven is `ai` tot Nikki het a
 
 ## Nog aan te passen in de code
 
-Deze punten volgen de oude regel nog. Ze gaan mee in een kleine PR na PR #76:
-- `app/haakjes/fields.js` en `supabase/functions/regisseur`: de bontsoort staat als voorstel onder "Nog nodig" tot Nikki kiest. Wordt een gewoon AI-voorstel.
+Deze punten volgen de oude regel nog. Ze komen elk in een eigen kleine PR:
 - Het oude Nieuw stuk (`app/intake/`, `supabase/functions/begrijp`, `analyse`): "Raad niets", "zelf gecontroleerd" en de Klopt-tik. Dit vervalt met het uitfaseren van het oude scherm.
 - De melding bij beschermde soorten en het vastleggen ervan.
 - Marge en zekerheid bij maten.

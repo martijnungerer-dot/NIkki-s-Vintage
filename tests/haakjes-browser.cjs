@@ -6,7 +6,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const {fixture}=require('./admin-fixture.cjs');
 const out='test-results/haakjes';
-const answer={soort:'jas',model:'test-regisseur',waarschuwingen:[],
+const answer={soort:'jas',model:'test-regisseur',waarschuwingen:[],twijfel:['bontsoort'],
   velden:{bont:'Alleen kraag of rand',materiaal:'Leer',bontsoort:'Vos',model:'Autojas',kleur:'Bruin',lengte:'Lang',titel:'Lange leren jas',beschrijving:'Een lange leren jas met knopen.',bijzonderheden:['Ceintuur']},
   haakjes:[{foto:1,x:0.5,y:0.2,naam:'Kraag',waarde:'Bont',categorie:'materiaal'},{foto:1,x:0.54,y:0.54,naam:'Knopen',waarde:'Drie stuks',categorie:'hardware'},{foto:1,x:0.3,y:0.82,naam:'Zoom',waarde:'',categorie:'constructie'},{foto:2,x:0.5,y:0.5,naam:'Label',waarde:'',categorie:'label'}],
   fotos:[{nr:1,rol:'Voorkant'},{nr:2,rol:'Label'}]};
@@ -65,8 +65,13 @@ async function sizes(h,label){
       assert.ok(img.height>=stage.height-1||img.width>=stage.width-1,'the photo fills the stage');assert.ok(stage.height>=height*0.45,'the photo is large');
       assert.equal(await h.locator('#app').getAttribute('data-mode'),'punten');assert.equal(await h.locator('.label').count(),0,'no labels over or beside the photo on a phone');
       assert.deepEqual(await h.locator('#hook-list .chip b').allTextContents(),['Kraag','Knopen','Zoom']);
-      // What the regisseur saw is filled in as a proposal; the fur species is not: that is Nikki's.
-      assert.deepEqual(await h.locator('.pill[data-state=nodig]').evaluateAll(l=>l.map(e=>e.dataset.field)),['bontsoort','prijs','chest','length']);
+      // What the regisseur saw is filled in, the fur species too; where it doubts there is a question mark.
+      assert.deepEqual(await h.locator('.pill[data-state=nodig]').evaluateAll(l=>l.map(e=>e.dataset.field)),['prijs','chest','length']);
+      assert.equal(await h.locator('.pill[data-field=bontsoort]').getAttribute('data-state'),'ai');
+      assert.equal(await h.locator('.pill[data-field=bontsoort]').getAttribute('data-twijfel'),'true');
+      assert.equal(await h.locator('.pill[data-field=bontsoort] .twijfel').textContent(),'?');
+      assert.equal(await h.locator('.pill[data-field=kleur]').getAttribute('data-twijfel'),'false');
+      await h.locator('#pills').screenshot({path:`${out}/gegevens-${width}.png`});
       assert.equal(await h.locator('.pill[data-field=kleur]').getAttribute('data-state'),'ai');
       assert.equal(await h.locator('#name').textContent(),'Lange leren jas');assert.equal(await h.locator('#save').getAttribute('data-ready'),'false');
       await page.screenshot({path:`${out}/voorstel-${width}.png`,fullPage:false});await sizes(h,'proposal '+width);

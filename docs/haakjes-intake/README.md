@@ -25,7 +25,7 @@ Open punt en cursieve tekst: voorstel van de AI dat nog niemand heeft bekeken. G
 - **Coördinaten** van een haakje zijn een plek op de foto tussen 0 en 1, nooit pixels. Alleen `app/haakjes/layout.js` rekent om naar het scherm, en alleen om te tekenen.
 - **Herkomst:** `ai` tot Nikki het haakje aanpast of er een gesprek over begint, daarna `mens`. Voor gegevens geldt hetzelfde. Geen extra klik.
 - **Bontsoort** is een gewoon veld: de regisseur vult hem in met herkomst `ai`, net als de rest ([AI-SAMENWERKING.md](../AI-SAMENWERKING.md)). Alleen als hij niets kon zien, staat hij onder "Nog nodig", want een bontstuk heeft een soort nodig.
-- **Twijfel:** de regisseur noemt de velden waarover hij twijfelt (`twijfel`). Zo'n veld krijgt een vraagteken, tot Nikki het aanpast of erover praat. Bij gegevens van Nikki geldt geen twijfel.
+- **Twijfel:** de regisseur noemt de velden waarover hij twijfelt (`twijfel`). Zo'n veld krijgt een vraagteken, tot Nikki het aanpast of erover praat. Bij gegevens van Nikki geldt geen twijfel. Een bontsoort, merk of periode met twijfel komt in de winkel als "Vermoedelijk …" en niet in een samengestelde titel.
 
 | Gegevens met twijfel, 390 px | 320 px |
 | --- | --- |

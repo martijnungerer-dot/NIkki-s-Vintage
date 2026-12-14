@@ -434,7 +434,7 @@
     if (miss.length) { ui.open = null; if (miss[0].key === 'fotos') { ui.open = { photo: true }; renderAll(); } else openField(miss[0].key); return; }
     ui.busy = true; ui.error = ''; ui.note = 'Opslaan…'; ui.open = null; renderAll();
     var images = d.photos.map(function (p) { return { file: files.get(p.id), role: p.role, main: !!p.main && !p.internal, internal: !!p.internal }; });
-    var product = I.product(F.answers(d.fields), d.id, images), gen = generation;
+    var product = I.product(F.answers(d.fields, d.twijfel, d.origins), d.id, images), gen = generation;
     flush().then(function () {
       return app().publishHooks(product, { ai: d.ai, hooks: H.payload(d) }, function (message) { if (gen === generation) { ui.note = message; renderNote(); } });
     }).catch(function (error) { if (gen === generation) ui.error = (error && error.message) || 'Opslaan lukte niet. Je invoer blijft staan.'; })

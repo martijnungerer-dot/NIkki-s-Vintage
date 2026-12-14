@@ -5,11 +5,16 @@ Korte logboekregels, nieuwste bovenaan. Alleen gecontroleerde feiten; plannen st
 ## Huidige stand
 
 - Winkel live op Cloudflare Workers, met Supabase voor gegevens, foto's en login. Nog geen winkelplatform of echte betaling.
-- Invoer: de haakjes-intake staat op `main` (PR #76), maar de migratie en de functies `regisseur` en `haakje` zijn nog niet uitgerold. Het oude Nieuw stuk werkt als terugval.
+- Invoer: de haakjes-intake staat live sinds 14 december 2026 (migratie en functies `regisseur` en `haakje` uitgerold, op Gemini). Nog niet getest met een echte inlog en foto's. Het oude Nieuw stuk werkt als terugval.
 - AI: Gemini voor fotoanalyse, smaakvolgorde en zoeken (betaald, maandlimiet € 10). Grondregels sinds 14 december 2026: [AI-SAMENWERKING.md](AI-SAMENWERKING.md).
 - Feedback: Nikki via het potlood en per mail; de dagelijkse controle draait om 15:00.
 
 ## Logboek
+
+### 14 december 2026 — haakjes-intake uitgerold
+- Op verzoek van Martijn vanuit de agentomgeving uitgerold met de Supabase-beheersleutel van deze omgeving. Migratie `garment_hooks` via de migratie-API (de gewone SQL-route is alleen-lezen); de drie tabellen bestaan. Functies `regisseur` en `haakje` uitgerold; zonder geldige inlog antwoorden ze `LOGIN_REQUIRED`, net als `analyse`.
+- Geen Claude-sleutel gezet: beide functies gebruiken Gemini. Nog niet getest met een echte inlog en foto's.
+- Let op: de migratie-API legt de migratie vast onder een eigen versienummer, niet `20261213090000`. Controleer bij een volgende `db push` eerst `migration list` (zoals bij `more_photos_brand`).
 
 ### 14 december 2026 — oude prototypes weggehaald (PR)
 

@@ -1,5 +1,7 @@
 # Livegang: serverfuncties uitrollen
 
+**Vanuit de agentomgeving (sinds 14 december 2026):** database-aanpassingen met `node scripts/apply-migration.mjs supabase/migrations/<bestand>.sql` (alleen bestanden uit die map, nooit twee keer), functies met `SUPABASE_ACCESS_TOKEN=<dummy> npx -y supabase@latest functions deploy <namen> --project-ref naxjrskfdedwvoeltigs --use-api --yes`. De echte beheersleutel voegt de proxy toe. Wie mag mergen en uitrollen: AGENTS.md, "Merge en uitrol".
+
 Uitrollen en controleren van de serverfuncties. Sleutels en beheerders: [SUPABASE-START.md](SUPABASE-START.md). De smaakfunctie `personalise` is live sinds 14 november 2026; de secties hieronder blijven als naslag voor een nieuwe uitrol.
 
 ## 1. Gemini-sleutel en budget

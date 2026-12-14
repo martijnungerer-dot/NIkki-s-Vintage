@@ -33,4 +33,4 @@ Deze map bevat de ontwerpbron van de winkel en een paar oudere prototypes.
 
 ## Oudere prototypes
 
-`site-skeleton.html`, `nikki-proefapp.html`, `start-hier-nikki.html`, `intake-prototype.html`, `invoer-gesprek.html` en `NIKKI-PROEFAPP-VOOR-GEMINI.txt` zijn eerdere proeven. Ze zijn geen uitgangspunt meer voor de winkel of de invoer. De invoer gaat verder met de [haakjes-intake](../docs/haakjes-intake/README.md) en de [AI-grondregels](../docs/AI-SAMENWERKING.md). Deze bestanden en hun tests worden in een aparte PR weggehaald.
+De eerdere proeven (site-skelet, proefapp, invoerprototype, invoergesprek en de verbonden demo) zijn op 14 december 2026 weggehaald; ze staan nog in de Git-geschiedenis. De invoer gaat verder met de [haakjes-intake](../docs/haakjes-intake/README.md) en de [AI-grondregels](../docs/AI-SAMENWERKING.md).

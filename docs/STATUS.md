@@ -11,6 +11,10 @@ Korte logboekregels, nieuwste bovenaan. Alleen gecontroleerde feiten; plannen st
 
 ## Logboek
 
+### 14 december 2026 — oude prototypes weggehaald (PR)
+
+De oude HTML-proeven in `concept/` (site-skelet, proefapp, invoerprototype, invoergesprek), de verbonden demo in `demo/`, het bouwscript ervan en drie losse tests zijn verwijderd. De winkel (optie B) en het zoekgesprek blijven. De bouw van de website gebruikte ze niet; de bouwtest is ingekort tot de bronnen die wel worden gebruikt. Build, tests, browsertests en check slagen.
+
 ### 14 december 2026 — maten in elke eenheid, met marge (PR, niet uitgerold)
 - Haakjes-intake: inches worden omgerekend naar cm. De functie `haakje` geeft per maat marge, zekerheid en bron. Een schatting van de AI blijft `ai` en toont "±". Marge en zekerheid staan in het AI-verslag (alleen beheer). Geen migratie.
 - Gecontroleerd: `npm test` 140/140 (3 nieuwe of aangepaste tests falen op de oude code), `npm run test:browser`, `npm run check`.

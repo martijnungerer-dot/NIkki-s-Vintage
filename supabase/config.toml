@@ -26,6 +26,11 @@ verify_jwt = false
 # login, staff and a daily limit (consume_regisseur) before any paid call, like analyse.
 verify_jwt = false
 
+[functions.gesprek]
+# Haakjes-intake (staff only): reads a Gemini share link through Cloudflare Browser Run. The handler
+# checks login, staff and the daily limit of the conversations (consume_haakje), like haakje.
+verify_jwt = false
+
 [functions.haakje]
 # Haakjes-intake (staff only): a conversation about one hook or one missing field. The handler checks
 # login, staff and a daily limit (consume_haakje) before any paid call.

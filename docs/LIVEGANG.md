@@ -180,3 +180,21 @@ Voor het scherm **Haakjes** ([haakjes-intake/README.md](haakjes-intake/README.md
 **Kennisbank (15 december 2026):** `node scripts/apply-migration.mjs supabase/migrations/20261215130000_part_knowledge.sql` (alleen toevoegend: tabel `part_notes` en de functies `add_part_note` en `part_knowledge`, alleen voor de server), daarna `npx supabase functions deploy haakje --use-api --yes`. Controleren: de functie antwoordt `LOGIN_REQUIRED` zonder inlog en de tabel `part_notes` bestaat. Zonder de migratie werkt het gesprek gewoon door, zonder kennisbank (in het logboek: `haakje knowledge failed`).
 
 Terugdraaien: de knop Haakjes weghalen is een kleine PR; de functies kunnen blijven staan (ze doen niets zonder aanroep). De migratie is uitbreidend en hoeft niet terug.
+
+## Gemini-gesprek uitrollen
+
+Voor het meegeven van Nikki's eigen Gemini-gesprek ([haakjes-intake/GEMINI-GESPREK.md](haakjes-intake/GEMINI-GESPREK.md)). Geen migratie.
+
+1. **Functies:** `npx supabase functions deploy regisseur --use-api --yes` en `npx supabase functions deploy gesprek --use-api --yes`. `gesprek` controleert zelf login en beheerrechten (`verify_jwt = false`).
+2. **Cloudflare-sleutel (Martijn, eenmalig):** Cloudflare → My Profile → API Tokens → Create Token → Custom token met alleen de permissie **Account → Browser Run → Edit** (in oudere schermen: Browser Rendering), voor het account van de winkel. Zet daarna in Supabase → Edge Functions → Secrets:
+
+   | Secret | Waarde |
+   | --- | --- |
+   | `CLOUDFLARE_ACCOUNT_ID` | de account-ID (32 tekens, rechts op de overzichtspagina van het account) |
+   | `CLOUDFLARE_BROWSER_TOKEN` | het nieuwe token |
+
+   Zonder deze twee werkt plakken gewoon; een link geeft dan "Een link lezen is nog niet ingesteld."
+3. **Controleren:** zonder inlog antwoordt `gesprek` `LOGIN_REQUIRED`. Daarna met een echte inlog: deel een kort Gemini-gesprek, plak de link op Haakjes en kijk of de gegevens zich vullen. Logboek: `gesprek failed: …` is een korte code, zonder link of tekst.
+4. **Kosten:** het lezen van een link kost Cloudflare-browsertijd (gratis 10 minuten per dag) en geen Gemini-tokens; de regisseur kijkt daarna één keer opnieuw, met wat meer tekst.
+
+Terugdraaien: de vorige versie van `regisseur` uitrollen; `gesprek` doet niets zonder aanroep.

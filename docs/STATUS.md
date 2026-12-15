@@ -11,6 +11,10 @@ Korte logboekregels, nieuwste bovenaan. Alleen gecontroleerde feiten; plannen st
 
 ## Logboek
 
+### 15 december 2026 — eigen Gemini-gesprek meegeven op Haakjes (PR, wacht op akkoord Martijn)
+- Op verzoek van Martijn: Nikki kan op het scherm Haakjes een deellink of de tekst van haar eigen Gemini-gesprek meegeven; de regisseur gebruikt het om velden en haakjes in te vullen, met per gegeven één zin uitleg. Nieuwe functie `gesprek` (link lezen via Cloudflare Browser Run), regisseur uitgebreid; geen migratie. Details: [GEMINI-GESPREK.md](haakjes-intake/GEMINI-GESPREK.md).
+- Gecontroleerd lokaal (Node 22, niet 24): `npm run build`, `npm test` 147/147, volledige `npm run test:browser` inclusief `tests/gemini-gesprek-browser.cjs`, `npm run check`. Niet uitgerold; echte Gemini, Cloudflare en een echte deellink niet getest.
+
 ### 15 december 2026 — kennisbank voor de specialisten (PR, niet uitgerold)
 - Op verzoek van Martijn nu al gebouwd, vóór Nikki's test, zodat haar eerste correcties meteen meetellen. Stap 2 van [SPECIALISTEN-PLAN.md](SPECIALISTEN-PLAN.md): een specialist krijgt bij elk gesprek wat Nikki eerder bij hetzelfde onderdeel vaststelde (haakjes met herkomst `mens`, verbeterde en weggehaalde AI-voorstellen) en haar notities. "Onthoud: …" in een gesprek bewaart haar eigen woorden bij dat onderdeel.
 - Migratie `20261215130000_part_knowledge.sql` (alleen toevoegend: tabel `part_notes`, functies `add_part_note` en `part_knowledge`, alleen voor de server). Functie `haakje` gewijzigd. Het scherm verandert niet; een weggehaald AI-voorstel bewaart nu ook zijn onderdeel.

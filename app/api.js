@@ -193,8 +193,9 @@ export class Api {
     const [hooks, messages, origins] = await Promise.all([
       this.request('/rest/v1/garment_hooks?select=id,photo,x,y,label,value,category,origin,finding,ai_original,position,part&garment_id=eq.' + q),
       this.request('/rest/v1/hook_messages?select=id,hook_id,topic,role,body,model,position&garment_id=eq.' + q),
-      this.request('/rest/v1/garment_private?select=field_origins&id=eq.' + q)]);
-    return {hooks: Array.isArray(hooks) ? hooks : [], messages: Array.isArray(messages) ? messages : [], origins: origins?.[0]?.field_origins || {}};
+      this.request('/rest/v1/garment_private?select=field_origins,ai_suggestion&id=eq.' + q)]);
+    // The AI report (staff only) brings back margins of estimated sizes and the species alerts shown before.
+    return {hooks: Array.isArray(hooks) ? hooks : [], messages: Array.isArray(messages) ? messages : [], origins: origins?.[0]?.field_origins || {}, ai: origins?.[0]?.ai_suggestion || null};
   }
   // Which pieces have hooks already (for the one round that gives older pieces their hooks).
   async hookedIds() {

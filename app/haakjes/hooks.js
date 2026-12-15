@@ -196,7 +196,7 @@
     // Alleen dat er een eigen Gemini-gesprek meeging en hoe; de tekst en de link blijven op het toestel.
     if (chat) out.gesprek = chat;
     // Alle getoonde soortmeldingen, ook eerdere, met wanneer Nikki ze zag, wegtikte en toch opsloeg.
-    if (shown.length) out.soortmeldingen = shown.map(function (m) { return { soort: m.soort, getoond: m.getoond, weg: m.weg, opgeslagen: now }; });
+    if (shown.length) out.soortmeldingen = shown.map(function (m) { return { soort: m.soort, getoond: m.getoond, weg: m.weg, opgeslagen: m.opgeslagen || now }; });
     return out;
   }
   // Eén hoofdfoto: die Nikki koos, anders de voorkant, anders de eerste foto die de boetiek in mag.
@@ -270,6 +270,14 @@
       }
       d.fields[def.key] = value; d.origins[def.key] = origin;
     });
+    // Uit het bewaarde AI-verslag: marge, zekerheid en bron van een geschatte maat die nog van de AI is (zo blijft
+    // "±" zichtbaar en laat de regisseur hem staan), en de soortmeldingen die Nikki eerder zag (die geschiedenis blijft).
+    var report = saved.ai && typeof saved.ai === 'object' ? saved.ai : {};
+    if (report.maten && typeof report.maten === 'object') Object.keys(report.maten).forEach(function (k) {
+      var m = report.maten[k];
+      if (F.BY[k] && F.BY[k].soort === 'cm' && d.origins[k] === 'ai' && m && typeof m === 'object') d.maten[k] = { marge: m.marge, zekerheid: m.zekerheid, bron: m.bron };
+    });
+    if (Array.isArray(report.soortmeldingen)) d.meldingen = report.soortmeldingen.filter(function (m) { return m && F.MELDINGEN[m.soort]; }).map(function (m) { return { soort: m.soort, getoond: m.getoond || null, weg: m.weg || null, opgeslagen: m.opgeslagen || null }; }).slice(-10);
     var rows = (saved.messages || []).slice().sort(function (a, b) { return a.position - b.position; });
     var said = function (m) { var out = { id: m.id, rol: m.role === 'ai' ? 'ai' : 'mens', tekst: String(m.body) }; if (m.model) out.model = m.model; return out; };
     (saved.hooks || []).slice().sort(function (a, b) { return a.position - b.position; }).forEach(function (row) {

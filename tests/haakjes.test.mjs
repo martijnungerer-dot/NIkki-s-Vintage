@@ -261,3 +261,16 @@ test('the round for older pieces keeps only the hooks of the regisseur, on the s
   assert.ok(!JSON.stringify(out).includes('Rood'),'no fields');
   assert.deepEqual(H.aiHooks(null,['a'.repeat(64)]),[]);
 });
+
+test('a saved piece keeps the margin of an AI estimate and the species alerts shown before (Codex review #90)',()=>{
+  const key='00000000-0000-4000-8000-000000000010',hash='a'.repeat(64);
+  const record={key,title:'Jas',description:'',priceMinor:10000,material:'Leer',species:null,model:'Autojas',colour:'Zwart',length:'Lang',fit:'',era:'',details:[],measurements:[54,null,null,98],furClass:'Nee',brand:''};
+  const ai={model:'x',maten:{chest:{marge:2,zekerheid:'middel',bron:'schatting'},length:{marge:1,zekerheid:'hoog',bron:'nikki'}},soortmeldingen:[{soort:'cites',getoond:1,weg:2,opgeslagen:3},{soort:'raar'}]};
+  const d=H.fromSaved({id:key,photos:[{id:'p1',path:key+'/'+hash+'.jpg',hash,w:10,h:10,role:'Voorkant',main:true}],fields:I.fromRecord(record),origins:{chest:'ai',length:'mens'},ai,hooks:[],messages:[]});
+  assert.deepEqual(d.maten,{chest:{marge:2,zekerheid:'middel',bron:'schatting'}},'only for a size that is still the AI estimate');
+  // The regisseur does not measure: an estimate from a conversation stays when it looks again.
+  H.merge(d,{velden:{}},['p1']);assert.equal(d.fields.chest,54);
+  const out=H.aiRecord(d,9);
+  assert.deepEqual(out.maten,{chest:{marge:2,zekerheid:'middel',bron:'schatting'}});
+  assert.deepEqual(out.soortmeldingen,[{soort:'cites',getoond:1,weg:2,opgeslagen:3}],'the earlier alert stays in the report, with when it was saved');
+});

@@ -531,7 +531,7 @@
           var photos = got[0].map(function (p) { return Object.assign(p, { id: H.uuid() }); });
           stop(); urls.forEach(function (u) { URL.revokeObjectURL(u); });
           files = new Map(); urls = new Map(); small = new Map(); blank();
-          d = H.fromSaved({ id: id, photos: photos, fields: I.fromRecord(saved.record), origins: got[1].origins, hooks: got[1].hooks, messages: got[1].messages });
+          d = H.fromSaved({ id: id, photos: photos, fields: I.fromRecord(saved.record), origins: got[1].origins, ai: got[1].ai, hooks: got[1].hooks, messages: got[1].messages });
           d.version = saved.version;
           photos.forEach(function (p) { files.set(p.id, p.file); urls.set(p.id, URL.createObjectURL(p.file)); });
           ui.photo = (d.photos.filter(function (p) { return p.main; })[0] || d.photos[0] || {}).id || null;

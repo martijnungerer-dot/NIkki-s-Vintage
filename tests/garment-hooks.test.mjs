@@ -167,6 +167,10 @@ test('the knowledge base learns only from Nikki: her hooks, her corrections and 
     const text=JSON.stringify(k);
     for(const bad of ['12550','priceMinor','Label','Zwart','path',hash('a'),staff])assert.ok(!text.includes(bad),bad);
     // Nothing known yet: empty lists, not an error.
+    // An older hook without a part counts by its name (Codex review #87).
+    await db.query("update public.garment_hooks set part=null where id=$1",[h2]);
+    const old=(await as('service_role',null,()=>db.query("select public.part_knowledge(array['knopen','knoop'],null,null) as k"))).rows[0].k;
+    assert.ok(old.voorbeelden.some(v=>v.naam==='Knoop'&&v.waarde==='Metaal'&&v.onderdeel==='knoop'));
     const none=(await as('service_role',null,()=>db.query("select public.part_knowledge(array['lusje'],null,null) as k"))).rows[0].k;
     assert.deepEqual(none,{voorbeelden:[],notities:[]});
     // Staff can read the notes (for a later overview); others cannot.

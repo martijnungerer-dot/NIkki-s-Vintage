@@ -54,12 +54,13 @@ declare
 begin
   with found as (
     -- What Nikki established on a hook: her own hook, or a proposal she changed, confirmed or talked about.
-    select h.part,h.label as naam,h.value as waarde,h.finding as bevinding,g.data->>'model' as stuk,
+    -- Older hooks (saved before hook_parts) have no part: then their name counts, as with a removed proposal (Codex review #87).
+    select coalesce(h.part,lower(btrim(h.label))) as part,h.label as naam,h.value as waarde,h.finding as bevinding,g.data->>'model' as stuk,
       case when jsonb_typeof(h.ai_original)='object' and (h.ai_original->>'naam' is distinct from h.label or coalesce(h.ai_original->>'waarde','') is distinct from h.value)
         then jsonb_build_object('naam',left(h.ai_original->>'naam',60),'waarde',left(coalesce(h.ai_original->>'waarde',''),200)) end as voorstel,
       false as verwijderd,h.created_at
     from public.garment_hooks h join public.garments g on g.id=h.garment_id
-    where h.origin='mens' and h.part=any(parts)
+    where h.origin='mens' and (h.part=any(parts) or (h.part is null and lower(btrim(h.label))=any(parts)))
     union all
     -- A proposal Nikki removed: the AI saw something that was not there.
     select lower(coalesce(c.before->>'onderdeel',c.before->>'naam')),left(c.before->>'naam',60),left(coalesce(c.before->>'waarde',''),200),null,g.data->>'model',null,true,c.created_at

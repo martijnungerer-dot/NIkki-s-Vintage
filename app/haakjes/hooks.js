@@ -13,7 +13,7 @@
   }
   function line(v, max) { return String(v === undefined || v === null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max); }
   function draft(id) {
-    return { id: id || uuid(), at: Date.now(), soort: '', photos: [], hooks: [], fields: {}, origins: {}, topics: {}, corrections: [], dismissed: [], ai: null, warnings: [], twijfel: [], melding: null, meldingen: [], maten: {} };
+    return { id: id || uuid(), at: Date.now(), soort: '', photos: [], hooks: [], fields: {}, origins: {}, topics: {}, corrections: [], dismissed: [], ai: null, warnings: [], twijfel: [], melding: null, meldingen: [], maten: {}, gesprek: null };
   }
   function find(d, id) { return d.hooks.filter(function (h) { return h.id === id; })[0] || null; }
   function onPhoto(d, photo) { return d.hooks.filter(function (h) { return h.photo === photo; }); }
@@ -138,7 +138,35 @@
     if (d.melding && d.melding.getoond && d.melding.soort !== kind) d.meldingen = (d.meldingen || []).concat([d.melding]).slice(-10);
     d.melding = !kind ? null : d.melding && d.melding.soort === kind ? d.melding : { soort: kind, getoond: null, weg: null };
     d.ai = { soort: r.soort || '', velden: r.velden || {}, haakjes: Array.isArray(r.haakjes) ? r.haakjes : [], model: r.model || '' };
+    chatResult(d, r);
     mainPhoto(d);
+  }
+  // ---- Nikki's eigen gesprek met Gemini over dit stuk (docs/haakjes-intake/GEMINI-GESPREK.md) ----
+  var CHAT_TOPIC = 'gemini', CHAT_PREFIX = 'Uit je Gemini-gesprek: ';
+  // De tekst (geplakt of uit een deellink) staat alleen in het concept op dit toestel. Leeg = geen gesprek.
+  function setChat(d, tekst, link) {
+    var text = String(tekst || '').trim().slice(0, 30000);
+    if (!text) { d.gesprek = null; dropChatNotes(d); return null; }
+    if (d.gesprek && d.gesprek.tekst === text) return d.gesprek;
+    d.gesprek = { tekst: text, link: link || '', kern: [], at: Date.now() };
+    return d.gesprek;
+  }
+  function dropChatNotes(d) {
+    Object.keys(d.topics).forEach(function (k) { d.topics[k] = d.topics[k].filter(function (m) { return m.bron !== CHAT_TOPIC; }); if (!d.topics[k].length) delete d.topics[k]; });
+  }
+  // Wat de regisseur uit het gesprek haalde: per gegeven één zin uitleg (als bericht van de AI in het gesprek
+  // over dat gegeven, zodat Nikki ziet waarom), en de kern van het gesprek. Bij opnieuw kijken wordt dat vervangen.
+  function chatResult(d, r) {
+    if (!d.gesprek) return;
+    dropChatNotes(d);
+    (Array.isArray(r.uit_gesprek) ? r.uit_gesprek : []).forEach(function (u) {
+      if (!u || !F.BY[u.veld] || typeof u.uitleg !== 'string') return;
+      var list = d.topics[u.veld] = d.topics[u.veld] || [], m = say(list, 'ai', CHAT_PREFIX + line(u.uitleg, 300), r.model);
+      if (m) m.bron = CHAT_TOPIC; else if (!list.length) delete d.topics[u.veld];
+    });
+    d.gesprek.kern = (Array.isArray(r.gesprek_kern) ? r.gesprek_kern : []).map(function (k) { return line(k, 300); }).filter(Boolean).slice(0, 8);
+    d.gesprek.ids = d.gesprek.kern.map(function () { return uuid(); });
+    d.gesprek.model = r.model || '';
   }
   // Wat er bij opslaan mee gaat als AI-verslag (alleen beheer): het voorstel van de regisseur, en een
   // getoonde soortmelding met wanneer Nikki hem zag, wegtikte en toch opsloeg.
@@ -158,9 +186,12 @@
   function aiRecord(d, now) {
     var sizes = d.maten && Object.keys(d.maten).length ? d.maten : null;
     var shown = (d.meldingen || []).concat(d.melding && d.melding.getoond ? [d.melding] : []);
-    if (!d.ai && !shown.length && !sizes) return d.ai;
+    var chat = d.gesprek ? { bron: d.gesprek.link ? 'deellink' : 'geplakt', kern: (d.gesprek.kern || []).length } : null;
+    if (!d.ai && !shown.length && !sizes && !chat) return d.ai;
     var out = Object.assign({}, d.ai || {});
     if (sizes) out.maten = sizes;
+    // Alleen dat er een eigen Gemini-gesprek meeging en hoe; de tekst en de link blijven op het toestel.
+    if (chat) out.gesprek = chat;
     // Alle getoonde soortmeldingen, ook eerdere, met wanneer Nikki ze zag, wegtikte en toch opsloeg.
     if (shown.length) out.soortmeldingen = shown.map(function (m) { return { soort: m.soort, getoond: m.getoond, weg: m.weg, opgeslagen: now }; });
     return out;
@@ -202,6 +233,12 @@
       if (!F.BY[key]) return;
       d.topics[key].forEach(function (m) { messages.push({ id: m.id, topic: key, role: m.rol, body: m.tekst.slice(0, 2000), model: m.model || null }); });
     });
+    // De kern van Nikki's Gemini-gesprek, als AI-berichten bij het stuk: voor de kennisbank later. Het blijft
+    // herkomst 'ai' (het is wat een AI zei), dus het telt niet als leervoorbeeld. De volledige tekst blijft op het toestel.
+    if (d.gesprek && d.gesprek.kern) d.gesprek.kern.forEach(function (k, i) {
+      if (!d.gesprek.ids || !d.gesprek.ids[i]) return;
+      messages.push({ id: d.gesprek.ids[i], topic: CHAT_TOPIC, role: 'ai', body: k.slice(0, 2000), model: d.gesprek.model || null });
+    });
     d.corrections.forEach(function (c) {
       var field = String(c.ref).indexOf('veld:') === 0;
       corrections.push({ id: c.id, hook: field ? null : c.ref, kind: c.kind, before: c.before === undefined ? null : c.before, after: c.after === undefined ? null : c.after });
@@ -210,5 +247,5 @@
     return { hooks: hooks, messages: messages.slice(-500), corrections: corrections.slice(-500), origins: origins };
   }
   root.GSFHaakjes.hooks = { CATEGORIES: CATEGORIES, MAX_HOOKS: MAX_HOOKS, uuid: uuid, draft: draft, find: find, onPhoto: onPhoto, add: add, edit: edit, touch: touch, remove: remove, tidy: tidy, say: say, recent: recent,
-    finding: finding, setPart: setPart, setField: setField, merge: merge, mainPhoto: mainPhoto, removePhoto: removePhoto, payload: payload, aiRecord: aiRecord, measure: measure, talkField: talkField };
+    finding: finding, setPart: setPart, setField: setField, merge: merge, mainPhoto: mainPhoto, removePhoto: removePhoto, payload: payload, aiRecord: aiRecord, measure: measure, talkField: talkField, setChat: setChat, CHAT_TOPIC: CHAT_TOPIC };
 })(typeof window !== 'undefined' ? window : globalThis);

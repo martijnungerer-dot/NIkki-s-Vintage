@@ -11,6 +11,10 @@ Korte logboekregels, nieuwste bovenaan. Alleen gecontroleerde feiten; plannen st
 
 ## Logboek
 
+### 15 december 2026 — eigen Gemini-gesprek meegeven op Haakjes (PR, wacht op akkoord Martijn)
+- Op verzoek van Martijn: Nikki kan op het scherm Haakjes een deellink of de tekst van haar eigen Gemini-gesprek meegeven; de regisseur gebruikt het om velden en haakjes in te vullen, met per gegeven één zin uitleg. Nieuwe functie `gesprek` (link lezen via Cloudflare Browser Run), regisseur uitgebreid; geen migratie. Details: [GEMINI-GESPREK.md](haakjes-intake/GEMINI-GESPREK.md).
+- Gecontroleerd lokaal (Node 22, niet 24): `npm run build`, `npm test` 147/147, volledige `npm run test:browser` inclusief `tests/gemini-gesprek-browser.cjs`, `npm run check`. Niet uitgerold; echte Gemini, Cloudflare en een echte deellink niet getest.
+
 ### 14 december 2026 — specialisten per onderdeel (PR #84, uitgerold)
 - Elk haakje krijgt een open onderdeel (knopen, ritsen, voering, …), bewaard in `garment_hooks.part` (migratie `20261215090000_hook_parts.sql`, alleen toevoegend). Acht kernonderdelen hebben een eigen specialist met vakkennis; elk antwoord legt ook kort uit waaraan je iets herkent. Specialisten draaien standaard op het model van de regisseur.
 - Het feedbackpotlood op Haakjes staat linksboven in de foto, zoals in de winkel; rechtsonder bedekte het de knoppen van de gegevens.

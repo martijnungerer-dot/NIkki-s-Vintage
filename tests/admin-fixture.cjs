@@ -58,6 +58,10 @@ async function fixture(width = 390, options = {}) {
       const answer=state.regisseur?state.regisseur(body):{soort:'',velden:{},haakjes:[],fotos:[],waarschuwingen:[],model:'test'};
       return answer.error?json({error:answer.error},answer.status||502):json(answer);
     }
+    if(url.pathname==='/functions/v1/gesprek'){
+      const answer=state.share?state.share(body):{error:'NOT_CONFIGURED',status:503};
+      return answer.error?json({error:answer.error},answer.status||502):json(answer);
+    }
     if(url.pathname==='/functions/v1/haakje'){
       const answer=state.talk?state.talk(body):{antwoord:'Dat weet ik niet.',velden:{},model:'test'};
       return answer.error?json({error:answer.error},answer.status||502):json(answer);

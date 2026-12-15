@@ -239,11 +239,12 @@ export class Api {
   }
   // Haakjes-intake: the regisseur looks at all photos of one piece and proposes hooks (points on a
   // photo, normalized 0..1) and field values. Staff only; nothing is stored by the function.
-  async regisseur({files, sizes, internal, lists}, signal) {
+  // gesprek: the text of Nikki's own Gemini conversation about this piece (optional).
+  async regisseur({files, sizes, internal, lists, gesprek}, signal) {
     const images = await this.encode(files);
     const limit = AbortSignal.timeout(150000);
     const both = signal && AbortSignal.any ? AbortSignal.any([signal, limit]) : signal || limit;
-    try { return await this.request('/functions/v1/regisseur',{method:'POST',body:{images, sizes, internal, ...(lists ? {lists} : {})},signal:both}); }
+    try { return await this.request('/functions/v1/regisseur',{method:'POST',body:{images, sizes, internal, ...(lists ? {lists} : {}), ...(gesprek ? {gesprek:{tekst:String(gesprek).slice(0,30000)}} : {})},signal:both}); }
     catch(e) { throw this.modelError(e, 'Meekijken'); }
   }
   // Haakjes-intake: one turn of the conversation about a hook or a field (function haakje). The
@@ -253,6 +254,18 @@ export class Api {
     const both = signal && AbortSignal.any ? AbortSignal.any([signal, limit]) : signal || limit;
     try { return await this.request('/functions/v1/haakje',{method:'POST',body,signal:both}); }
     catch(e) { throw this.modelError(e, 'Het gesprek'); }
+  }
+  // Haakjes-intake: the text behind a Gemini share link (function gesprek). Nothing is stored.
+  async gesprek(link, signal) {
+    const limit = AbortSignal.timeout(60000);
+    const both = signal && AbortSignal.any ? AbortSignal.any([signal, limit]) : signal || limit;
+    try { return await this.request('/functions/v1/gesprek',{method:'POST',body:{link},signal:both}); }
+    catch(e) {
+      if(e.name === 'AbortError') return Promise.reject(e);
+      if(e.code === 'NOT_A_CHAT' || e.code === 'BAD_LINK') { e.message = 'Deze link kon ik niet lezen. Staat het gesprek nog gedeeld? Je kunt de tekst ook plakken.'; return Promise.reject(e); }
+      if(e.code === 'READ_TIMEOUT' || e.code === 'READ_FAILED' || e.code === 'READ_BUSY') { e.message = 'De link lezen lukte nu niet. Probeer het opnieuw, of plak de tekst.'; return Promise.reject(e); }
+      throw this.modelError(e, 'Een link lezen');
+    }
   }
   // Plain words for what can go wrong with the two model functions. An AbortError stays as it is.
   modelError(e, what) {

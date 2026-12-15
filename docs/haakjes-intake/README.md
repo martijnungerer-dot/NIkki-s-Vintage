@@ -44,6 +44,8 @@ Open punt en cursieve tekst: voorstel van de AI dat nog niemand heeft bekeken. G
 - **Publiek en privé:** haakjes, gesprekken, correcties en herkomst zijn alleen voor beheerders (RLS) en staan nooit in `garments.data`. De winkel verandert niet.
 - **Sleutels** staan alleen als Supabase-secret op de server.
 
+- **Eigen Gemini-gesprek:** Nikki kan een deellink of de tekst van haar eigen gesprek met Gemini meegeven; de regisseur gebruikt het als data. Zie [GEMINI-GESPREK.md](GEMINI-GESPREK.md).
+
 ## Onderdelen
 
 | Onderdeel | Plek |

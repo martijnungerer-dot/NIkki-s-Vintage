@@ -82,6 +82,7 @@ window.NikkiApp={
   // (function haakje) only starts when Nikki asks. Both are for staff only and store nothing.
   regisseur(input,signal){if(!admin.state.staff)return Promise.reject(Error('Log eerst in.'));return api.regisseur(input,signal);},
   talk(input,signal){if(!admin.state.staff)return Promise.reject(Error('Log eerst in.'));return api.haakje(input,signal);},
+  readShare(link,signal){if(!admin.state.staff)return Promise.reject(Error('Log eerst in.'));return api.gesprek(link,signal);},
   publish(product,onProgress){
     return publish(product,onProgress,(version,options)=>api.save(product,version,{...options,ai:lastAnalysis}),()=>{lastAnalysis=null;setTimeout(()=>{try{$('intake').contentWindow.NikkiIntake?.reset(product.key);}catch{}});});
   },

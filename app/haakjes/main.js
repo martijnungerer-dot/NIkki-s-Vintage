@@ -10,7 +10,7 @@
   var OPEN_KEY = 'gsf-haakjes-open', MAX_PHOTOS = 16, WAIT = 1200;
   var d = H.draft(), files = new Map(), urls = new Map(), small = new Map();
   var ui, lookTimer = 0, lookAbort = null, talkAbort = null, keepTimer = 0, photosChanged = false, generation = 0;
-  function blank() { ui = { photo: null, open: null, looking: false, lookError: '', note: '', error: '', busy: false, talking: false, talkError: '', gezet: '', cannotKeep: false }; }
+  function blank() { ui = { photo: null, open: null, looking: false, lookError: '', note: '', error: '', busy: false, talking: false, talkError: '', gezet: '', cannotKeep: false, reading: false, chatError: '' }; }
   blank();
 
   function el(tag, cls, text, attrs) {
@@ -115,7 +115,7 @@
     ui.looking = true; ui.lookError = ''; renderNote();
     Promise.all(d.photos.map(smallOf)).then(function (list) {
       return app().regisseur({ files: list.map(function (x) { return x.file; }), sizes: list.map(function (x) { return { w: x.w, h: x.h }; }),
-        internal: d.photos.map(function (p) { return !!p.internal; }), lists: lists() }, control.signal);
+        internal: d.photos.map(function (p) { return !!p.internal; }), lists: lists(), gesprek: d.gesprek ? d.gesprek.tekst : '' }, control.signal);
     }).then(function (result) {
       if (gen !== generation || control.signal.aborted) return;
       H.merge(d, result, ids);
@@ -233,6 +233,11 @@
       more.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
       box.append(more);
     }
+    // Nikki's eigen gesprek met Gemini over dit stuk: een deellink of de tekst (docs/haakjes-intake/GEMINI-GESPREK.md).
+    var talk = button('more', null, { id: 'gesprek', 'data-has': String(!!d.gesprek), 'aria-pressed': String(!!(ui.open && ui.open.gesprek)),
+      'aria-label': d.gesprek ? 'Gesprek met Gemini bekijken' : 'Gesprek met Gemini toevoegen', title: 'Gesprek met Gemini' }, function () { openChat(); });
+    talk.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="' + (d.gesprek ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>';
+    box.append(talk);
   }
   function renderNote() {
     var note = $('note'); note.textContent = ''; delete note.dataset.kind;
@@ -365,6 +370,48 @@
     });
     return form;
   }
+  // Plak een deellink of de tekst van een gesprek met Gemini. Een link leest de server (functie gesprek);
+  // de tekst blijft alleen op dit toestel. Daarna kijkt de regisseur opnieuw, nu met het gesprek erbij.
+  var SHARE = /^https:\/\/(gemini\.google\.com\/share\/|g\.co\/gemini\/share\/)[A-Za-z0-9_-]+\/?(\?\S*)?$/;
+  function chatEditor() {
+    var form = el('form', 'edit', null, { id: 'chat-edit', novalidate: '' }), g = d.gesprek, shown = g ? g.link || g.tekst : '';
+    form.append(el('h2', null, 'Gesprek met Gemini'));
+    var area = el('textarea', null, null, { id: 'g-tekst', 'aria-label': 'Deellink of tekst van je gesprek met Gemini', placeholder: 'Plak de deellink of de tekst van je gesprek', maxlength: '30000' });
+    area.value = shown; form.append(area);
+    if (g && g.kern && g.kern.length) {
+      var kern = el('ul', 'kern', null, { id: 'g-kern', 'aria-label': 'Wat ik uit het gesprek haalde' });
+      g.kern.forEach(function (k) { kern.append(el('li', null, k)); }); form.append(kern);
+    }
+    if (ui.reading) form.append(el('p', 'finding', 'Gesprek lezen…', { role: 'status' }));
+    if (ui.chatError) form.append(el('p', 'error', ui.chatError, { role: 'alert' }));
+    var tools = el('div', 'row end');
+    if (g) tools.append(button('btn', 'Weg', { id: 'g-del', 'aria-label': 'Gesprek weghalen' }, function () { useChat('', ''); }));
+    tools.append(el('span', 'spacer'));
+    var done = el('button', 'btn main', 'Klaar', { id: 'done' }); done.type = 'submit'; done.disabled = ui.reading; tools.append(done);
+    form.append(tools);
+    form.addEventListener('submit', function (event) {
+      event.preventDefault(); if (ui.reading) return;
+      var text = area.value.trim();
+      if (text === shown) { close(); return; }
+      if (!SHARE.test(text)) { useChat(text, ''); return; }
+      var gen = generation; ui.reading = true; ui.chatError = ''; renderBar();
+      app().readShare(text).then(function (answer) {
+        if (gen !== generation) return;
+        ui.reading = false; useChat(answer.tekst, text);
+      }).catch(function (error) {
+        if (gen !== generation) return;
+        ui.reading = false; ui.chatError = (error && error.message) || 'Deze link kon ik niet lezen. Je kunt de tekst ook plakken.'; renderBar();
+        var a = $('g-tekst'); if (a) a.value = text;
+      });
+    });
+    return form;
+  }
+  function useChat(text, link) {
+    var before = d.gesprek ? d.gesprek.tekst : '';
+    H.setChat(d, text, link); ui.chatError = ''; ui.open = null;
+    if ((d.gesprek ? d.gesprek.tekst : '') !== before && d.photos.length) schedule();
+    keep(); renderAll();
+  }
   function photoEditor(photo) {
     var form = el('form', 'edit', null, { id: 'photo-edit', novalidate: '' }), row = el('div', 'row'), role = el('select', null, null, { id: 'p-role', 'aria-label': 'Wat staat er op deze foto?' });
     form.append(el('h2', null, 'Deze foto'));
@@ -394,6 +441,7 @@
     if (hook) { bar.append(hookEditor(hook)); return; }
     if (def) { bar.append(fieldEditor(def)); return; }
     if (ui.open && ui.open.photo) { bar.append(photoEditor(photo)); return; }
+    if (ui.open && ui.open.gesprek) { bar.append(chatEditor()); return; }
     ui.open = null;
     // Niets open: de haakjes van deze foto op een rij, zodat het label ook zonder mikken te openen is.
     var chips = el('div', 'chips', null, { id: 'hook-list' });
@@ -418,6 +466,11 @@
     ui.open = ui.open && ui.open.field === key ? null : { field: key }; renderAll();
     var bar = $('bar'); if (ui.open && bar.scrollIntoView) bar.scrollIntoView({ block: 'nearest' });
     var say = $('say'), def = F.BY[key]; if (ui.open && say && (def.soort === 'euro' || def.soort === 'cm')) say.focus({ preventScroll: true });
+  }
+  function openChat() {
+    if (ui.busy) return;
+    H.tidy(d); ui.chatError = ''; ui.open = ui.open && ui.open.gesprek ? null : { gesprek: true }; renderAll();
+    var area = $('g-tekst'); if (area && !area.value) area.focus({ preventScroll: true });
   }
   function close() { H.tidy(d); ui.open = null; ui.gezet = ''; ui.talkError = ''; keep(); renderAll(); }
   $('stage').addEventListener('click', function (event) {

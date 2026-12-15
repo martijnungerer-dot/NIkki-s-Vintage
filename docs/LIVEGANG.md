@@ -181,7 +181,7 @@ Voor het scherm **Haakjes** ([haakjes-intake/README.md](haakjes-intake/README.md
 4. **Controleren:** log in, open Jouw collectie → Haakjes, kies twee foto's. Verwacht: "Ik kijk mee…", daarna punten en ingevulde gegevens. Open een punt, stuur een zin, vul wat nog nodig is en sla op. Kijk in Supabase → Edge Functions → Logs bij `regisseur` en `haakje` (`… retry:` betekent reservemodel gebruikt, `… failed:` dat alles mislukte) en in de tabel `garment_hooks` of de haakjes er staan.
 5. **Kosten:** de regisseur start bij elke keer dat er foto's bijkomen (limiet 100 per beheerder per dag), een gesprek per verstuurd bericht (limiet 300). Kijk de eerste week in Google AI Studio en de Claude Console wat het werkelijk kost.
 
-**Kennisbank (15 december 2026):** `node scripts/apply-migration.mjs supabase/migrations/20261215130000_part_knowledge.sql` (alleen toevoegend: tabel `part_notes` en de functies `add_part_note` en `part_knowledge`, alleen voor de server), daarna `npx supabase functions deploy haakje --use-api --yes`. Controleren: de functie antwoordt `LOGIN_REQUIRED` zonder inlog en de tabel `part_notes` bestaat. Zonder de migratie werkt het gesprek gewoon door, zonder kennisbank (in het logboek: `haakje knowledge failed`).
+**Kennisbank (15 december 2026):** `node scripts/apply-migration.mjs supabase/migrations/20261215130000_part_knowledge.sql` (alleen toevoegend: tabel `part_notes` en de functies `add_part_note` en `part_knowledge`, alleen voor de server), daarna `npx supabase functions deploy haakje --use-api --yes`. Controleren: de functie antwoordt `LOGIN_REQUIRED` zonder inlog en de tabel `part_notes` bestaat. Zonder de migratie werkt het gesprek gewoon door, zonder kennisbank (in het logboek: `haakje knowledge failed`). **Uitgerold op 15 december 2026**; zie [STATUS.md](STATUS.md).
 
 Terugdraaien: de knop Haakjes weghalen is een kleine PR; de functies kunnen blijven staan (ze doen niets zonder aanroep). De migratie is uitbreidend en hoeft niet terug.
 
@@ -200,5 +200,7 @@ Voor het meegeven van Nikki's eigen Gemini-gesprek ([haakjes-intake/GEMINI-GESPR
    Zonder deze twee werkt plakken gewoon; een link geeft dan "Een link lezen is nog niet ingesteld."
 3. **Controleren:** zonder inlog antwoordt `gesprek` `LOGIN_REQUIRED`. Daarna met een echte inlog: deel een kort Gemini-gesprek, plak de link op Haakjes en kijk of de gegevens zich vullen. Logboek: `gesprek failed: …` is een korte code, zonder link of tekst.
 4. **Kosten:** het lezen van een link kost Cloudflare-browsertijd (gratis 10 minuten per dag) en geen Gemini-tokens; de regisseur kijkt daarna één keer opnieuw, met wat meer tekst.
+
+**Stap 1 uitgerold op 15 december 2026**; stap 2 (Cloudflare-sleutel) nog niet.
 
 Terugdraaien: de vorige versie van `regisseur` uitrollen; `gesprek` doet niets zonder aanroep.

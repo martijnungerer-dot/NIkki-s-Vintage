@@ -5,17 +5,21 @@ Korte logboekregels, nieuwste bovenaan. Alleen gecontroleerde feiten; plannen st
 ## Huidige stand
 
 - Winkel live op Cloudflare Workers, met Supabase voor gegevens, foto's en login. Nog geen winkelplatform of echte betaling.
-- Invoer: de haakjes-intake staat live sinds 14 december 2026 (migratie en functies `regisseur` en `haakje` uitgerold, op Gemini). Nog niet getest met een echte inlog en foto's. Het oude Nieuw stuk werkt als terugval.
+- Invoer: de haakjes-intake staat live sinds 14 december 2026 (migratie en functies `regisseur` en `haakje` uitgerold, op Gemini). Sinds 15 december ook de kennisbank en het meegeven van Nikki's eigen Gemini-gesprek (plakken; een deellink wacht op de Cloudflare-sleutel). Nog niet getest met een echte inlog en foto's. Het oude Nieuw stuk werkt als terugval.
 - AI: Gemini voor fotoanalyse, smaakvolgorde en zoeken (betaald, maandlimiet € 10). Grondregels sinds 14 december 2026: [AI-SAMENWERKING.md](AI-SAMENWERKING.md).
 - Feedback: Nikki via het potlood en per mail; de dagelijkse controle draait om 15:00.
 
 ## Logboek
 
-### 15 december 2026 — eigen Gemini-gesprek meegeven op Haakjes (PR, wacht op akkoord Martijn)
+### 15 december 2026 — kennisbank en Gemini-gesprek uitgerold
+- Op verzoek van Martijn vanuit de agentomgeving uitgerold (PR #87 en #88 stonden al op `main`). Migratie `part_knowledge` via `scripts/apply-migration.mjs`; tabel `part_notes` bestaat (leeg). Functies `haakje`, `regisseur` en `gesprek` uitgerold; zonder inlog antwoorden alle drie `LOGIN_REQUIRED`.
+- Cloudflare-secrets `CLOUDFLARE_ACCOUNT_ID` en `CLOUDFLARE_BROWSER_TOKEN` nog niet gezet: plakken van een gesprek werkt, een deellink nog niet. Nog niet getest met een echte inlog, foto's of een gesprek.
+
+### 15 december 2026 — eigen Gemini-gesprek meegeven op Haakjes (PR #88)
 - Op verzoek van Martijn: Nikki kan op het scherm Haakjes een deellink of de tekst van haar eigen Gemini-gesprek meegeven; de regisseur gebruikt het om velden en haakjes in te vullen, met per gegeven één zin uitleg. Nieuwe functie `gesprek` (link lezen via Cloudflare Browser Run), regisseur uitgebreid; geen migratie. Details: [GEMINI-GESPREK.md](haakjes-intake/GEMINI-GESPREK.md).
 - Gecontroleerd lokaal (Node 22, niet 24): `npm run build`, `npm test` 147/147, volledige `npm run test:browser` inclusief `tests/gemini-gesprek-browser.cjs`, `npm run check`. Niet uitgerold; echte Gemini, Cloudflare en een echte deellink niet getest.
 
-### 15 december 2026 — kennisbank voor de specialisten (PR, niet uitgerold)
+### 15 december 2026 — kennisbank voor de specialisten (PR #87)
 - Op verzoek van Martijn nu al gebouwd, vóór Nikki's test, zodat haar eerste correcties meteen meetellen. Stap 2 van [SPECIALISTEN-PLAN.md](SPECIALISTEN-PLAN.md): een specialist krijgt bij elk gesprek wat Nikki eerder bij hetzelfde onderdeel vaststelde (haakjes met herkomst `mens`, verbeterde en weggehaalde AI-voorstellen) en haar notities. "Onthoud: …" in een gesprek bewaart haar eigen woorden bij dat onderdeel.
 - Migratie `20261215130000_part_knowledge.sql` (alleen toevoegend: tabel `part_notes`, functies `add_part_note` en `part_knowledge`, alleen voor de server). Functie `haakje` gewijzigd. Het scherm verandert niet; een weggehaald AI-voorstel bewaart nu ook zijn onderdeel.
 - Gecontroleerd lokaal (Node 22, niet 24): `npm test` 145/145, `npm run test:browser`, `npm run build`, `npm run check`. **Niet uitgerold**: deze omgeving heeft geen Supabase-sleutel. Uitrollen: [LIVEGANG.md](LIVEGANG.md#haakjes-intake-uitrollen).

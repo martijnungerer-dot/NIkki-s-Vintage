@@ -126,3 +126,52 @@ test('every hook keeps its part (knopen, voering, …); older hooks without a pa
     await assert.rejects(()=>db.query("update public.garment_hooks set part='Knopen' where id=$1",[h1]),/hook_part/);
   }finally{await db.close();}
 });
+
+// Kennisbank per onderdeel (migration 20261215130000_part_knowledge.sql, docs/SPECIALISTEN-PLAN.md PR 2).
+test('the knowledge base learns only from Nikki: her hooks, her corrections and her notes, never private fields',async()=>{
+  const {db,as,save,count}=await database();
+  try{
+    const h=hooks();
+    h.hooks=[{...h.hooks[0],label:'Knopen',value:'Hoorn',part:'knopen',finding:'Koud en met nerf.',ai:{naam:'Knopen',waarde:'Plastic',x:0.3,y:0.108}},
+      {id:h2,photo:hash('b'),x:0.5,y:0.5,label:'Knoop',value:'Metaal',category:'hardware',origin:'mens',part:'knopen'},
+      {id:uuid(30),photo:hash('a'),x:0.6,y:0.6,label:'Knopen',value:'Onbekeken voorstel',category:'hardware',origin:'ai',part:'knopen'},
+      {id:uuid(31),photo:hash('a'),x:0.7,y:0.7,label:'Voering',value:'Zijde',category:'overig',origin:'mens',part:'voering'}];
+    h.messages=[];
+    h.corrections=[{id:uuid(40),hook:uuid(41),kind:'verwijderd',before:{naam:'Knoop',waarde:'Messing',onderdeel:'knopen'}},{id:uuid(42),hook:uuid(43),kind:'verwijderd',before:{naam:'Vlek'}}];
+    await as('authenticated',staff,async()=>{await save(h);});
+    // Server only: staff and visitors cannot call the functions or write notes themselves.
+    for(const role of ['anon','authenticated'])await as(role,staff,async()=>{
+      await assert.rejects(()=>db.query("select public.part_knowledge(array['knopen'],null,null)"),/permission denied/);
+      await assert.rejects(()=>db.query("select public.add_part_note($1,'knopen','Een notitie')",[staff]),/permission denied/);
+      await assert.rejects(()=>db.query("insert into public.part_notes(part,note) values('knopen','Een notitie')"),/permission denied/);
+    });
+    await as('service_role',null,async()=>{
+      await assert.rejects(()=>db.query("select public.add_part_note($1,'knopen','Een notitie')",[outsider]),/STAFF_REQUIRED/);
+      for(const [part,note] of [['knopen','ok'],['','Een notitie'],['knopen','x'.repeat(301)]])
+        await assert.rejects(()=>db.query('select public.add_part_note($1,$2,$3)',[staff,part,note]),/INVALID_NOTE/);
+      await assert.rejects(()=>db.query("select public.add_part_note($1,'knopen','Een notitie','Gemini!')",[staff]),/INVALID_NOTE/);
+      assert.equal((await db.query("select public.add_part_note($1,' Knopen ','Hoornknopen voelen  koud.') as n",[staff])).rows[0].n,true);
+      assert.equal((await db.query("select public.add_part_note($1,'knopen','hoornknopen voelen koud.') as n",[staff])).rows[0].n,false,'the same note again is kept once');
+      await db.query("select public.add_part_note($1,'voering','Zijden voering kraakt een beetje','gemini')",[staff]);
+    });
+    assert.equal(await count('part_notes'),2);
+    const k=(await as('service_role',null,()=>db.query("select public.part_knowledge(array['knopen','knoop'],'Autojas',array['metaal']) as k"))).rows[0].k;
+    assert.deepEqual(k.notities,[{onderdeel:'knopen',tekst:'Hoornknopen voelen koud.'}],'only the notes of this part');
+    const rows=k.voorbeelden.map(v=>[v.naam,v.waarde??null,!!v.verwijderd]);
+    assert.deepEqual(rows[0],['Knoop','Metaal',false],'the most similar first (a matching word)');
+    // Saved in one transaction, so the rest have the same time.
+    assert.deepEqual(rows.slice(1).sort(),[['Knoop','Messing',true],['Knopen','Hoorn',false]],'an unviewed AI proposal and other parts never count');
+    const hoorn=k.voorbeelden.find(v=>v.waarde==='Hoorn');
+    assert.deepEqual(hoorn.ai_voorstel,{naam:'Knopen',waarde:'Plastic'},'the proposal Nikki corrected comes along');
+    assert.equal(hoorn.stuk,'Autojas');assert.equal(hoorn.bevinding,'Koud en met nerf.');
+    const text=JSON.stringify(k);
+    for(const bad of ['12550','priceMinor','Label','Zwart','path',hash('a'),staff])assert.ok(!text.includes(bad),bad);
+    // Nothing known yet: empty lists, not an error.
+    const none=(await as('service_role',null,()=>db.query("select public.part_knowledge(array['lusje'],null,null) as k"))).rows[0].k;
+    assert.deepEqual(none,{voorbeelden:[],notities:[]});
+    // Staff can read the notes (for a later overview); others cannot.
+    await as('authenticated',staff,async()=>{assert.equal((await db.query('select * from public.part_notes')).rows.length,2);});
+    await as('authenticated',outsider,async()=>{assert.equal((await db.query('select * from public.part_notes')).rows.length,0);});
+    await as('anon',null,async()=>{await assert.rejects(()=>db.query('select * from public.part_notes'),/permission denied/);});
+  }finally{await db.close();}
+});

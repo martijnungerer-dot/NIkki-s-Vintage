@@ -14,7 +14,7 @@ export function validImage(i,maxLength=2796204){
   return i.mimeType==='image/jpeg'?head.startsWith('\xff\xd8\xff'):i.mimeType==='image/png'?head.startsWith('\x89PNG\r\n\x1a\n'):head.startsWith('RIFF')&&head.slice(8,12)==='WEBP';
 }
 export const clean=(v,max=40)=>typeof v==='string'?v.replace(/[\u0000-\u001f<>{}]/g,' ').replace(/\s+/g,' ').trim().slice(0,max):'';
-// Returns {response} when the request stops here, otherwise {reply, body, user, consume}.
+// Returns {response} when the request stops here, otherwise {reply, body, user, consume, rpc}.
 // consume(rpc) uses the daily limit; call it only after the input has been validated.
 export async function enter(req,{env,fetcher,maxBytes}){
   const origin=req.headers.get('origin');
@@ -47,6 +47,12 @@ export async function enter(req,{env,fetcher,maxBytes}){
       const q=await quota.json().catch(()=>({}));
       return reply(q.message?.includes('RATE_LIMIT')?429:503,{error:q.message?.includes('RATE_LIMIT')?'RATE_LIMIT':'QUOTA_UNAVAILABLE'});
     };
-    return {reply,body,user,consume};
+    // A server-only database function (service role), with a short wait: the caller decides what a failure means.
+    const rpc=async(name,args,ms=3000)=>{
+      const r=await call(url+'/rest/v1/rpc/'+name,{method:'POST',headers:serverHeaders,body:JSON.stringify(args)},ms);
+      if(!r.ok)throw Object.assign(Error('RPC_'+r.status),{code:'RPC_'+r.status});
+      return r.json();
+    };
+    return {reply,body,user,consume,rpc};
   }catch{return {response:reply(502,{error:'AUTH_CHECK_FAILED'})};}
 }

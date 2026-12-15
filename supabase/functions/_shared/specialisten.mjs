@@ -98,3 +98,9 @@ export function specialistModel(env,part){
   const key='SPECIALIST_MODEL_'+String(part||'').toUpperCase().replace(/[^A-Z0-9]/g,'_');
   return (part&&SPECIALISTEN[part]&&env(key))||env('SPECIALIST_MODEL')||env('HAAKJE_MODEL')||env('REGISSEUR_MODEL')||env('ANALYSE_MODEL')||env('GEMINI_MODEL')||'';
 }
+// De namen waaronder een onderdeel in de kennisbank kan staan: zichzelf en zijn andere woorden.
+// Oudere haakjes bewaarden soms de naam in plaats van het onderdeel ("knoop", "rits").
+export function aliasesOf(part){
+  const own=typeof part==='string'?part:'';
+  return [...new Set([own,...(SYNONYMS[own]||[])].filter(p=>p&&p.length<=40))].slice(0,30);
+}

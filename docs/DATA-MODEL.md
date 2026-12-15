@@ -12,6 +12,7 @@ De migraties in `supabase/migrations/` zijn de bron. Hieronder staat wat ze vast
 | `garment_hooks` | De haakjes: foto (inhoudshash), `x` en `y` (0 tot 1), naam, waarde, categorie, herkomst `ai` of `mens`, bevinding, en het oorspronkelijke AI-voorstel. | Alleen beheer |
 | `hook_messages` | Gesprekken bij een haakje of gegeven. | Alleen beheer |
 | `hook_corrections` | Elke aanpassing van een AI-voorstel, met voor en na. Er wordt alleen toegevoegd. Dit is de basis van de kennisbank ([AI-SAMENWERKING.md](AI-SAMENWERKING.md)). | Alleen beheer |
+| `part_notes` | Kennisnotities per onderdeel in Nikki's eigen woorden ("onthoud: …"), met bron (`gesprek`, later bijvoorbeeld `gemini`). Alleen de server schrijft (`add_part_note`); de specialist leest via `part_knowledge`. | Alleen beheer |
 | `review_notes` | Feedback via het potlood. | Alleen beheer |
 | `staff` | Wie beheerder is. | Server |
 | `analysis_usage`, `personalise_usage`, `zoek_usage` | Daglimieten van de AI-functies. | Server |

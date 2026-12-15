@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import Anthropic from '@anthropic-ai/sdk';
 import {createHandler as createRegisseur,normalizeResult as normalizeHooks,RESULT_SCHEMA as HOOK_SCHEMA,prompt} from '../supabase/functions/regisseur/handler.mjs';
-import {createHandler as createHaakje,normalizeResult as normalizeTalk,RESULT_SCHEMA as TALK_SCHEMA,cleanMessages,buildMessages,PROMPT} from '../supabase/functions/haakje/handler.mjs';
+import {createHandler as createHaakje,normalizeResult as normalizeTalk,RESULT_SCHEMA as TALK_SCHEMA,cleanMessages,buildMessages,PROMPT,noteFrom,cleanKnowledge,wordsFor,partForSubject} from '../supabase/functions/haakje/handler.mjs';
 import {geminiSchema,seenSize,providerOf} from '../supabase/functions/_shared/model.mjs';
 // Haakjes-intake on the server (supabase/functions/regisseur and haakje): staff only, daily limits,
 // keys never leave the server, and the model's answer is cut down to the contract. Both providers
@@ -13,7 +13,7 @@ const image={mimeType:'image/jpeg',data:jpeg};
 const hooksAnswer={soort:'bontjas',velden:{bont:'Ja',materiaal:'Bont',bontsoort:'Nerts',model:'Sjaalkraag',kleur:'Bruin',lengte:'Knielang',pasvorm:null,periode:null,merk:null,bijzonderheden:['Zakken'],titel:'Knielange jas',beschrijving:'Een jas.'},twijfel:['bontsoort','merk','onzin'],soortmelding:'cites',
   haakjes:[{foto:1,x:300,y:108,naam:'Bontkraag',waarde:'Shawlkraag',categorie:'materiaal'}],fotos:[{nr:1,rol:'Voorkant'}],waarschuwingen:[]};
 const talkAnswer={antwoord:'Dat lijkt op nerts. Voelt het haar kort en glad?',bevinding:null,waarde:null,velden:{bont:null,materiaal:null,bontsoort:null,model:null,kleur:null,lengte:null,pasvorm:null,periode:null,merk:null,bijzonderheden:[],titel:null,beschrijving:null,prijs:null,borst:null,schouder:null,mouw:null,ruglengte:null}};
-function setup(create,{staff=true,auth=true,quota=true,gemini=hooksAnswer,geminiStatus=200,claude=talkAnswer,claudeStatus=200,env={}}={}){
+function setup(create,{staff=true,auth=true,quota=true,gemini=hooksAnswer,geminiStatus=200,claude=talkAnswer,claudeStatus=200,env={},knowledge={voorbeelden:[],notities:[]},knowledgeStatus=200,noteStatus=200}={}){
   const calls=[],logs=[];
   const settings={ALLOWED_ORIGINS:'http://localhost:4173',SUPABASE_URL:'https://test.supabase.co',SUPABASE_SERVICE_ROLE_KEY:'server-only',GEMINI_API_KEY:'secret-gemini',GEMINI_MODEL:'gemini-test',...env};
   const fetcher=async(url,opts={})=>{
@@ -21,6 +21,8 @@ function setup(create,{staff=true,auth=true,quota=true,gemini=hooksAnswer,gemini
     calls.push({url,opts,body:typeof opts.body==='string'?JSON.parse(opts.body):null});
     if(url.endsWith('/auth/v1/user'))return Response.json({id:user},{status:auth?200:401});
     if(url.includes('/staff?'))return Response.json(staff?[{user_id:user}]:[]);
+    if(url.includes('/rpc/part_knowledge'))return Response.json(knowledgeStatus===200?knowledge:{message:'boom'},{status:knowledgeStatus});
+    if(url.includes('/rpc/add_part_note'))return Response.json(noteStatus===200?true:{message:'boom'},{status:noteStatus});
     if(url.includes('/rpc/consume_'))return Response.json(quota?null:{message:'RATE_LIMIT'},{status:quota?200:400});
     if(url.includes('anthropic.com'))return claudeStatus===200
       ? Response.json({id:'msg_1',type:'message',role:'assistant',model:'claude-sonnet-5-5',stop_reason:typeof claude==='string'?claude:'end_turn',content:typeof claude==='string'?[]:[{type:'text',text:JSON.stringify(claude)}],usage:{input_tokens:1,output_tokens:1}})
@@ -186,4 +188,65 @@ test('a free part name stays data, never part of the instruction; a part with on
   const r=await only.request({...talkBody,onderwerp:{soort:'haakje',naam:'Knoop',categorie:'hardware',herkomst:'ai'}});
   assert.equal(r.status,200);assert.equal((await r.json()).model,'gemini-knoop');
   const other=await only.request(talkBody);assert.equal(other.status,503,'another part has no model');
+});
+
+// Kennisbank (docs/SPECIALISTEN-PLAN.md, PR 2): what Nikki established earlier at the same part goes
+// along as data; a note is only ever Nikki's own words; an empty or unreachable knowledge base gives
+// the ordinary conversation.
+const knowledgeOf=s=>s.calls.find(c=>c.url.includes('/rpc/part_knowledge'));
+const notesOf=s=>s.calls.filter(c=>c.url.includes('/rpc/add_part_note'));
+test('the specialist gets the knowledge of its part, with only the allowed fields',async()=>{
+  const knowledge={voorbeelden:[{onderdeel:'knopen',naam:'Knopen',waarde:'Hoorn',bevinding:'Nikki: koud en met nerf, dus hoorn.',stuk:'Mantel',ai_voorstel:{naam:'Knopen',waarde:'Plastic'},priceMinor:12550,cost:40,storage:'kast 3'},
+    {onderdeel:'knopen',naam:'Knoop',waarde:'Metaal',verwijderd:true,private_note:'geheim'}],
+    notities:[{onderdeel:'knopen',tekst:'Hoornknopen voelen koud en hebben een nerf',created_by:'iemand'}],klanten:['x@y.z']};
+  const s=setup(createHaakje,{gemini:talkAnswer,knowledge});
+  const r=await s.request({...talkBody,onderwerp:{soort:'haakje',naam:'Knopen',waarde:'Donker',categorie:'hardware',herkomst:'ai',onderdeel:'knoop'},stuk:{soort:'mantel',velden:{model:'Mantel',materiaal:'Wol'}}});
+  assert.equal(r.status,200);
+  const asked=knowledgeOf(s).body;
+  assert.ok(asked.p_parts.includes('knopen')&&asked.p_parts.includes('knoop'),'the part with its other names');
+  assert.equal(asked.p_kind,'Mantel');assert.ok(asked.p_words.includes('knopen')&&asked.p_words.includes('donker'));
+  const sent=JSON.stringify(paid(s).at(-1).body);
+  assert.ok(sent.includes('kennisbank')&&sent.includes('koud en met nerf')&&sent.includes('Hoornknopen voelen koud'),'examples and notes go along');
+  assert.ok(sent.includes('verwijderd_door_nikki')&&sent.includes('Plastic'),'corrections are part of the lesson');
+  for(const bad of ['12550','kast 3','geheim','x@y.z','iemand','"cost"'])assert.ok(!sent.includes(bad),bad+' never reaches the model');
+  assert.ok(paid(s).at(-1).body.systemInstruction.parts[0].text.includes('Kennisbank'));
+});
+test('an empty or unreachable knowledge base gives the ordinary conversation',async()=>{
+  const empty=setup(createHaakje,{gemini:talkAnswer});
+  const a=await empty.request(talkBody);assert.equal(a.status,200);
+  assert.ok(!JSON.stringify(paid(empty).at(-1).body.contents).includes('kennisbank'));
+  const down=setup(createHaakje,{gemini:talkAnswer,knowledgeStatus:500});
+  const b=await down.request(talkBody);assert.equal(b.status,200);assert.equal((await b.json()).antwoord,talkAnswer.antwoord);
+  assert.ok(down.logs.some(l=>l.includes('knowledge failed'))&&down.logs.every(l=>!l.includes('secret')));
+  // A price conversation has no part, so no knowledge is asked for.
+  const prijs=setup(createHaakje,{gemini:talkAnswer});await prijs.request({...talkBody,onderwerp:{soort:'veld',veld:'prijs'}});
+  assert.equal(knowledgeOf(prijs),undefined);
+  assert.equal(partForSubject({soort:'veld',veld:'bontsoort'}),'bont');
+  assert.deepEqual(cleanKnowledge({voorbeelden:[],notities:[]}),null);assert.equal(cleanKnowledge('x'),null);
+  assert.equal(cleanKnowledge({voorbeelden:Array(20).fill({naam:'Knoop'}),notities:Array(30).fill({tekst:'Een notitie'})}).voorbeelden.length,6);
+  assert.equal(cleanKnowledge({notities:Array(30).fill({tekst:'Een notitie'})}).notities_van_nikki.length,10);
+});
+test('"onthoud …" stores Nikki\'s own words with the part; the AI never invents a note',async()=>{
+  const said='Onthoud: hoornknopen voelen koud en hebben een nerf.';
+  const s=setup(createHaakje,{gemini:{...talkAnswer,antwoord:'Dan is dit waarschijnlijk hoorn.',notitie:'hoornknopen voelen koud en hebben een nerf'}});
+  const r=await s.request({...talkBody,onderwerp:{soort:'haakje',naam:'Knopen',categorie:'hardware',herkomst:'ai'},berichten:[{rol:'mens',tekst:said}]});
+  const out=await r.json();
+  assert.deepEqual(notesOf(s).map(c=>c.body),[{p_user:user,p_part:'knopen',p_note:'hoornknopen voelen koud en hebben een nerf',p_source:'gesprek'}]);
+  assert.equal(out.antwoord,'Dan is dit waarschijnlijk hoorn. Onthouden bij knopen.');assert.deepEqual(out.onthouden,{onderdeel:'knopen',tekst:'hoornknopen voelen koud en hebben een nerf'});
+  // A note the model made up, or rephrased, is not kept.
+  const made=setup(createHaakje,{gemini:{...talkAnswer,notitie:'Hoorn is altijd duur'}});
+  const m=await made.request({...talkBody,berichten:[{rol:'mens',tekst:'Wat denk je van deze kraag?'}]});
+  assert.equal(notesOf(made).length,0);assert.equal((await m.json()).onthouden,undefined);
+  // "Onthoud" works even when the model gives no note; it is Nikki's text after the word.
+  assert.equal(noteFrom(null,[{rol:'mens',tekst:'Klopt. Onthoud dat persianer krullen heeft op een leren basis'}]),'persianer krullen heeft op een leren basis');
+  assert.equal(noteFrom('Persianer heeft krullen',[{rol:'mens',tekst:'Ja, persianer heeft krullen.'}]),'Persianer heeft krullen','general words from her message');
+  assert.equal(noteFrom('iets',[{rol:'mens',tekst:'iets'}]),'','too short');
+  assert.equal(noteFrom('Het is nerts',[{rol:'ai',tekst:'Het is nerts'}]),'','only from Nikki');
+  assert.equal(noteFrom(null,[]),'');
+  // Saving the note fails: the answer stays, and does not claim it remembered.
+  const fail=setup(createHaakje,{gemini:{...talkAnswer,antwoord:'Goed.',notitie:null},noteStatus:500});
+  const f=await fail.request({...talkBody,berichten:[{rol:'mens',tekst:said}]});const fo=await f.json();
+  assert.equal(f.status,200);assert.equal(fo.antwoord,'Goed.');assert.equal(fo.onthouden,undefined);assert.ok(fail.logs.some(l=>l.includes('note failed')));
+  assert.ok(TALK_SCHEMA.required.includes('notitie'));
+  assert.deepEqual(wordsFor({naam:'Bontkraag',waarde:'Vos'},{soort:'bontjas'}),['bontkraag','bontjas']);
 });

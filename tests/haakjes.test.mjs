@@ -210,3 +210,11 @@ test('every hook carries its part to the save: the specialist\'s part, else its 
   H.edit(d,button.id,{naam:'Rits'});assert.equal(button.onderdeel,undefined,'renamed: the part follows the new name');
   assert.deepEqual(H.payload(d).hooks.map(h=>[h.label,h.part]),[['Kraag','kraag'],['Rits','rits'],['Vlek','gebrek']]);
 });
+test('a removed AI proposal keeps its part, so the knowledge base files the lesson under the right part',()=>{
+  const d=start();
+  H.merge(d,{...answer,haakjes:[{...answer.haakjes[1],onderdeel:'knopen'},answer.haakjes[2]]},['p1','p2']);
+  const [button,stain]=d.hooks;
+  assert.equal(button.ai.onderdeel,'knopen');assert.equal(stain.ai.onderdeel,undefined,'no part given: none invented');
+  H.remove(d,button.id);
+  assert.deepEqual(H.payload(d).corrections.find(c=>c.kind==='verwijderd').before,{naam:'Knoop',waarde:'Hoorn',x:0.52,y:0.5,onderdeel:'knopen'});
+});

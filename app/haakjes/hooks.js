@@ -123,8 +123,11 @@
       // Niet terugzetten wat Nikki weghaalde, en niets bovenop een haakje van Nikki.
       if (d.dismissed.some(function (x) { return x.photo === photo && (x.naam === lower || close(x, next)); })) return;
       if (d.hooks.some(function (x) { return x.photo === photo && (close(x, next) || x.naam.toLowerCase() === lower); })) return;
+      var part = line(h.onderdeel, 40).toLowerCase(), ai = { naam: next.naam, waarde: next.waarde, x: next.x, y: next.y };
+      // Het onderdeel gaat mee in het voorstel: een weggehaald voorstel komt zo in de kennisbank bij het goede onderdeel.
+      if (part) ai.onderdeel = part;
       d.hooks.push({ id: uuid(), addId: null, photo: photo, x: next.x, y: next.y, naam: next.naam, waarde: next.waarde, categorie: CATEGORIES.indexOf(h.categorie) >= 0 ? h.categorie : 'overig',
-        onderdeel: line(h.onderdeel, 40).toLowerCase(), herkomst: 'ai', bevinding: '', ai: { naam: next.naam, waarde: next.waarde, x: next.x, y: next.y }, berichten: [] });
+        onderdeel: part, herkomst: 'ai', bevinding: '', ai: ai, berichten: [] });
     });
     (Array.isArray(r.fotos) ? r.fotos : []).forEach(function (f) {
       var photo = d.photos.filter(function (p) { return p.id === photoIds[f.nr - 1]; })[0];

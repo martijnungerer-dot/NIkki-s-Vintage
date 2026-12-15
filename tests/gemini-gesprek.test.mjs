@@ -34,7 +34,10 @@ const outside=s=>s.calls.filter(c=>c.url.includes('googleapis')||c.url.includes(
 
 test('amounts never reach a model: prices in euro, dollar or pound become [bedrag]; centimetres and decades stay',()=>{
   assert.equal(scrubAmounts('Gekocht voor € 120,- en 450 euro, vraag 300€ of 1.250,-; ook $ 50, £20 en EUR 30.'),'Gekocht voor [bedrag] en [bedrag], vraag [bedrag] of [bedrag]; ook [bedrag], [bedrag] en [bedrag].');
-  assert.equal(scrubAmounts('Lengte 90 cm, jaren 60, maat 38, Europese nerts.'),'Lengte 90 cm, jaren 60, maat 38, Europese nerts.');
+  assert.equal(scrubAmounts('Lengte 90 cm, jaren 60, maat 38, 3 knopen, uit 1965, Europese nerts.'),'Lengte 90 cm, jaren 60, maat 38, 3 knopen, uit 1965, Europese nerts.');
+  // Codex review #88: bare prices after a price word, and customer contact details, never reach a model.
+  assert.equal(scrubAmounts('inkoopprijs 80, verkoopprijs 250. Betaald: 45, zo\'n 300 waard.'),'inkoopprijs [bedrag], verkoopprijs [bedrag]. Betaald: [bedrag], zo\'n [bedrag] waard.');
+  assert.equal(scrubAmounts('Mail jan@example.nl of bel 06-12345678 / +31 6 1234 5678, 1012 AB Amsterdam, NL91ABNA0417164300'),'Mail [e-mail] of bel [telefoon] / [telefoon], [postcode] Amsterdam, [rekening]');
   assert.equal(cleanChatText('a\u0000b\n\n\n\nc   d'),'a b\n\nc d');assert.equal(cleanChatText('x'.repeat(MAX_CHAT_TEXT+10)).length,MAX_CHAT_TEXT);
   assert.equal(cleanChat(undefined),null);assert.equal(cleanChat({tekst:'  '}),null);
   for(const bad of [[],'tekst',{tekst:3},{tekst:'x'.repeat(MAX_CHAT_TEXT*2+1)}])assert.equal(cleanChat(bad),'BAD');

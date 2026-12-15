@@ -48,6 +48,13 @@ async function fixture(width = 390, options = {}) {
       return json({id:'user'});
     }
     if(url.pathname==='/rest/v1/garment_private')return json([]);
+    // Haakjes in elk stuk: saved hooks per piece. By default every piece already has hooks (no round in other tests).
+    if(url.pathname==='/rest/v1/garment_hooks'){
+      if(url.searchParams.get('select')==='garment_id')return json((state.hooked??state.rows.map(r=>r.id)).map(id=>({garment_id:id})));
+      const id=(url.searchParams.get('garment_id')||'').replace('eq.','');return json((state.hooks||[]).filter(h=>h.garment_id===id));
+    }
+    if(url.pathname==='/rest/v1/hook_messages'){const id=(url.searchParams.get('garment_id')||'').replace('eq.','');return json((state.hookMessages||[]).filter(m=>m.garment_id===id));}
+    if(url.pathname==='/rest/v1/rpc/add_ai_hooks'){(state.aiHooks=state.aiHooks||[]).push(body);return json(body.p_hooks.length);}
     if(url.pathname==='/functions/v1/analyse')return json({titel:'Korte leren jas',beschrijving:'',controleer:{titel:['leren']},bont:{waarde:'Nee',zekerheid:'middel',waarom:''},materiaal:{waarde:'Leer',zekerheid:'middel',waarom:'Glans'},bijzonderheden:{waarde:['Bontkraag'],zekerheid:'hoog',waarom:'Zichtbaar'},waarschuwingen:['Let op: controleer de bontsoort.'],fotos:[{nr:1,rol:'Voorkant',bruikbaar:true}]});
     if(url.pathname.startsWith('/storage/v1/object/garment-photos/')&&req.method()==='POST'){(state.uploads=state.uploads||[]).push({path:url.pathname,type:req.headers()['content-type'],bytes:req.postDataBuffer()?.length||0});return json({Key:url.pathname});}
     if(url.pathname==='/rest/v1/rpc/save_garment_with_private'){const b=req.postDataJSON();state.saved=b;return json({...state.rows[0],data:b.p_data,version:state.rows[0].version+1});}
@@ -82,6 +89,7 @@ async function fixture(width = 390, options = {}) {
     if(url.pathname==='/rest/v1/rpc/require_staff'||url.pathname==='/auth/v1/logout')return json(null);
     if(url.pathname==='/rest/v1/garments'||url.pathname==='/rest/v1/rpc/public_catalog')return json(state.rows);
     if(url.pathname==='/storage/v1/object/sign/garment-photos')return json(req.postDataJSON().paths.filter(p=>!p.includes('missing')).map(p=>({path:p,signedURL:'/object/sign/garment-photos/'+p})));
+    if(url.pathname.startsWith('/storage/v1/object/sign/garment-photos/')&&state.photoPng)return route.fulfill({headers,contentType:'image/png',body:state.photoPng});
     if(url.pathname.startsWith('/storage/v1/object/sign/garment-photos/'))return route.fulfill({headers,contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="500" viewBox="0 0 400 500"><rect width="400" height="500" fill="#e8dfd2"/><path d="M155 65 105 100 45 285 90 305 120 220 110 460 290 460 280 220 310 305 355 285 295 100 245 65 220 110 180 110Z" fill="#624739"/><path d="m155 65 45 85 45-85M200 150v310" fill="none" stroke="#392a23" stroke-width="6"/><g fill="#b0977b"><circle cx="215" cy="210" r="5"/><circle cx="215" cy="270" r="5"/><circle cx="215" cy="330" r="5"/></g></svg>'});
     // Free sentences in Nieuw stuk: a fixed answer per test, otherwise "nothing recognised".
     if(url.pathname==='/functions/v1/begrijp')return state.understand?json(state.understand(body)):json({velden:{},reactie:''});

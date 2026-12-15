@@ -22,14 +22,14 @@ const cors={'access-control-allow-origin':'*','access-control-allow-headers':'*'
       await f.login();
       const intake=p.frameLocator('#intake'),manage=p.locator('#manage');
       const cards=()=>p.locator('#items li.piece[data-status=concept]');
-      await p.locator('#new').click();await intake.locator('label.camera').waitFor();
+      await p.evaluate(()=>window.NikkiApp.oldIntake());await intake.locator('label.camera').waitFor();
       // The phone offers its own photo gallery (Android shows its picker for image/*, a file browser for a list of types).
       assert.equal(await intake.locator('#files').getAttribute('accept'),'image/*');
       // Back on the empty photo screen: to Jouw collectie, and an empty piece leaves no concept.
       assert.equal(await intake.locator('#back').isDisabled(),false);
       assert.equal(await intake.locator('#back').getAttribute('aria-label'),'Terug naar Jouw collectie');
       await intake.locator('#back').click();await manage.waitFor();assert.equal(await cards().count(),0);
-      await p.locator('#new').click();
+      await p.evaluate(()=>window.NikkiApp.oldIntake());
       const photo=c=>p.evaluate(colour=>{const k=document.createElement('canvas');k.width=2000;k.height=1500;const x=k.getContext('2d');x.fillStyle='#e9e1d6';x.fillRect(0,0,2000,1500);x.fillStyle=colour;x.fillRect(700,200,600,1200);return k.toDataURL('image/png').split(',')[1];},c);
       await intake.locator('#files').setInputFiles([{name:'voor.png',mimeType:'image/png',buffer:Buffer.from(await photo('#5a3b2a'),'base64')},{name:'label.png',mimeType:'image/png',buffer:Buffer.from(await photo('#222'),'base64')}]);
       assert.equal(await intake.locator('#label-hint').isVisible(),true,'asks for a label photo');
@@ -80,13 +80,13 @@ const cors={'access-control-allow-origin':'*','access-control-allow-headers':'*'
       await p.screenshot({path:`test-results/feedback/collectie-${width}.png`});
       // Opening a saved piece no longer throws the concept away (19 November: "Concept foetsie").
       p.removeAllListeners('dialog');const asked=[];p.on('dialog',d=>{asked.push(d.message());d.accept();});
-      await p.getByRole('button',{name:'Bewerken: Leren mantel'}).click();await intake.locator('#summary').waitFor();
+      await p.evaluate(t=>{const li=[...document.querySelectorAll('#items li[data-id]')].find(l=>!t||l.textContent.includes(t));return window.NikkiApp.oldIntake(li.dataset.id);},'Leren mantel');await intake.locator('#summary').waitFor();
       assert.deepEqual(asked,[],'no warning needed: the concept is kept');
       assert.equal(await intake.locator('#name').textContent(),'Stuk bewerken');
       await intake.locator('#back').click();await manage.waitFor();await cards().first().waitFor();
       assert.equal(await cards().count(),1,'concept still there after Bewerken');
       // Nieuw stuk starts empty; the concept stays.
-      await p.locator('#new').click();await intake.locator('label.camera').waitFor();
+      await p.evaluate(()=>window.NikkiApp.oldIntake());await intake.locator('label.camera').waitFor();
       await intake.locator('#back').click();await manage.waitFor();await cards().first().waitFor();assert.equal(await cards().count(),1);
       // Tap the red card: back where she was.
       await cards().locator('.piece-open').click();await intake.locator('#summary').waitFor();
@@ -111,7 +111,7 @@ const cors={'access-control-allow-origin':'*','access-control-allow-headers':'*'
       assert.equal(await cards().count(),0,'removed when Nikki chose so');
       // An unsaved edit of a saved piece is no red card, but logging out asks about it too and can keep it
       // (review Codex, PR #66); opening the piece again brings the edit back.
-      await p.getByRole('button',{name:'Bewerken: Leren mantel'}).click();await intake.locator('#summary').waitFor();
+      await p.evaluate(t=>{const li=[...document.querySelectorAll('#items li[data-id]')].find(l=>!t||l.textContent.includes(t));return window.NikkiApp.oldIntake(li.dataset.id);},'Leren mantel');await intake.locator('#summary').waitFor();
       await change(intake,'titel','Leren mantel met ceintuur');await intake.locator('#summary').waitFor();
       await intake.locator('#back').click();await manage.waitFor();assert.equal(await cards().count(),0);
       p.removeAllListeners('dialog');const kept=[];p.on('dialog',d=>{kept.push(d.message());d.accept();});
@@ -120,7 +120,7 @@ const cors={'access-control-allow-origin':'*','access-control-allow-headers':'*'
       await p.waitForFunction(()=>document.getElementById('status').textContent.includes('Collectie geladen.'));
       await p.evaluate(()=>window.NikkiApp.openAccount());await f.login();await p.locator('#items li.piece').first().waitFor();
       await p.evaluate(()=>window.NikkiApp.openAccount());
-      await p.getByRole('button',{name:'Bewerken: Leren mantel'}).click();await intake.locator('#summary').waitFor();
+      await p.evaluate(t=>{const li=[...document.querySelectorAll('#items li[data-id]')].find(l=>!t||l.textContent.includes(t));return window.NikkiApp.oldIntake(li.dataset.id);},'Leren mantel');await intake.locator('#summary').waitFor();
       assert.match(await intake.locator('#summary').innerText(),/Leren mantel met ceintuur/,'the unsaved edit came back');
       assert.deepEqual(f.state.errors,[]);
     }finally{await f.browser.close();}

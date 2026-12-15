@@ -11,6 +11,11 @@ Korte logboekregels, nieuwste bovenaan. Alleen gecontroleerde feiten; plannen st
 
 ## Logboek
 
+### 15 december 2026 — haakjes in elk stuk (PR, niet gemerged of uitgerold)
+- Op verzoek van Martijn: Nieuw stuk opent het haakjesscherm, de knop Haakjes is weg, en een opgeslagen stuk opent met zijn bewaarde haakjes en gesprekken. Oude stukken krijgen in één ronde haakjes van de regisseur (Martijns keuze), via de nieuwe functie `add_ai_hooks` (migratie `20261216090000_add_ai_hooks.sql`, alleen toevoegend). Details: [haakjes-intake/README.md](haakjes-intake/README.md#haakjes-in-elk-stuk-15-december-2026).
+- Live gecontroleerd (alleen lezen): 3 stukken (2 in de boetiek, 1 verkocht), geen van drieën heeft haakjes.
+- Gecontroleerd lokaal (Node 22, niet 24): `npm run build`, `npm test` 155/155, volledige `npm run test:browser` inclusief `tests/haakjes-elk-stuk-browser.cjs`, `npm run check`. Echte Gemini en een echte inlog niet getest.
+
 ### 15 december 2026 — eigen Gemini-gesprek meegeven op Haakjes (PR, wacht op akkoord Martijn)
 - Op verzoek van Martijn: Nikki kan op het scherm Haakjes een deellink of de tekst van haar eigen Gemini-gesprek meegeven; de regisseur gebruikt het om velden en haakjes in te vullen, met per gegeven één zin uitleg. Nieuwe functie `gesprek` (link lezen via Cloudflare Browser Run), regisseur uitgebreid; geen migratie. Details: [GEMINI-GESPREK.md](haakjes-intake/GEMINI-GESPREK.md).
 - Gecontroleerd lokaal (Node 22, niet 24): `npm run build`, `npm test` 147/147, volledige `npm run test:browser` inclusief `tests/gemini-gesprek-browser.cjs`, `npm run check`. Niet uitgerold; echte Gemini, Cloudflare en een echte deellink niet getest.

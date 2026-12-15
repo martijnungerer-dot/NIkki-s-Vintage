@@ -104,7 +104,7 @@ async function safeguards(){
       assert.equal(await f.page.locator('.piece-title img').count(),0);
       assert.equal(await f.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
       await f.page.getByRole('button',{name:'Bewerken: Jas zonder foto'}).click();
-      await f.page.locator('#status').filter({hasText:'Niet alle foto’s'}).waitFor();assert.equal(await f.page.locator('#intake').isVisible(),false);
+      await f.page.locator('#status').filter({hasText:'Niet alle foto’s'}).waitFor();assert.equal(await f.page.locator('#haakjes').isVisible(),false);
       assert.deepEqual(f.state.errors,[]);
     }finally{await f.browser.close();}
   }
@@ -204,10 +204,10 @@ async function safeguards(){
       assert.equal(await status(f,'Leren mantel'),'Verkocht');
       assert.equal(await p.getByRole('button',{name:/^(Markeer verkocht|Ongedaan maken)/}).count(),0,'sold cannot go back to available');
       // Tap a card to edit it; the + card opens an empty Nieuw stuk.
-      await p.getByRole('button',{name:'Bewerken: Korte zwarte jas'}).click();
+      await p.evaluate(t=>{const li=[...document.querySelectorAll('#items li[data-id]')].find(l=>!t||l.textContent.includes(t));return window.NikkiApp.oldIntake(li.dataset.id);},'Korte zwarte jas');
       await p.waitForFunction(()=>!document.getElementById('intake').hidden);
       await p.evaluate(()=>window.NikkiApp.openAccount());
-      await p.locator('#new').click();assert.equal(await p.locator('#intake').isVisible(),true);
+      await p.evaluate(()=>window.NikkiApp.oldIntake());assert.equal(await p.locator('#intake').isVisible(),true);
       // Navigation: the button of the open screen is switched off and marked; from Nieuw stuk Jouw collectie works as the way back.
       const nav=p.locator('.app-toolbar button[data-screen=manage]');
       assert.equal(await nav.isEnabled(),true,'Jouw collectie works from Nieuw stuk');assert.equal(await nav.getAttribute('aria-current'),null);
@@ -215,7 +215,7 @@ async function safeguards(){
       assert.equal(await nav.isDisabled(),true,'on Jouw collectie the button does nothing, so it is off');
       assert.equal(await nav.getAttribute('aria-current'),'page');assert.equal(await nav.getAttribute('aria-pressed'),'true');
       const home=p.locator('.app-toolbar button[data-screen=shop]');assert.equal(await home.isEnabled(),true);assert.equal(await home.getAttribute('aria-current'),null);
-      await p.locator('#new').click();assert.equal(await nav.isEnabled(),true,'back to enabled on Nieuw stuk');
+      await p.evaluate(()=>window.NikkiApp.oldIntake());assert.equal(await nav.isEnabled(),true,'back to enabled on Nieuw stuk');
       assert.deepEqual(f.state.errors,[]);
     }finally{await f.browser.close();}
   }

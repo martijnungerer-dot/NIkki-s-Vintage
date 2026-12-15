@@ -70,8 +70,10 @@
     d.photos.filter(function (p) { return !files.has(p.id); }).forEach(function (p) { H.removePhoto(d, p.id); });
     H.tidy(d);
     try { localStorage.setItem(OPEN_KEY, d.id); } catch (e) {}
+    // Een opgeslagen stuk dat Nikki aan het bewerken was: opslaan gaat verder vanaf de versie die ze opende.
+    if (d.edit && Number.isInteger(d.version) && app().restoreEditVersion) app().restoreEditVersion(d.id, d.version);
     // Was het kijken onderbroken (pagina gesloten), dan kijkt de regisseur alsnog.
-    if (d.photos.length && !d.ai) schedule();
+    if (d.photos.length && !d.ai && !d.hooks.length) schedule();
     renderAll();
   }
 
@@ -487,8 +489,9 @@
   $('pick').addEventListener('click', function () { $('file').click(); });
   $('file').addEventListener('change', function () { var list = Array.prototype.slice.call($('file').files); $('file').value = ''; addFiles(list); });
   $('discard').addEventListener('click', function () {
-    if (ui.busy || !confirm('Dit concept met foto’s weggooien?')) return;
-    var id = d.id; clearTimeout(keepTimer); store.remove(id).catch(function () {}).then(fresh);
+    var edit = !!d.edit;
+    if (ui.busy || !confirm(edit ? 'Je wijzigingen weggooien? Het opgeslagen stuk blijft zoals het was.' : 'Dit concept met foto’s weggooien?')) return;
+    var id = d.id; clearTimeout(keepTimer); store.remove(id).catch(function () {}).then(fresh).then(function () { if (edit && app().openAccount) app().openAccount(); });
   });
   function save() {
     if (ui.busy) return;
@@ -497,7 +500,7 @@
     // Nog niet compleet: geen foutmelding, maar meteen het eerste dat nog nodig is.
     if (miss.length) { ui.open = null; if (miss[0].key === 'fotos') { ui.open = { photo: true }; renderAll(); } else openField(miss[0].key); return; }
     ui.busy = true; ui.error = ''; ui.note = 'Opslaan…'; ui.open = null; renderAll();
-    var images = d.photos.map(function (p) { return { file: files.get(p.id), role: p.role, main: !!p.main && !p.internal, internal: !!p.internal }; });
+    var images = d.photos.map(function (p) { var image = { file: files.get(p.id), role: p.role, main: !!p.main && !p.internal, internal: !!p.internal }; if (p.path) image.path = p.path; return image; });
     var product = I.product(F.answers(d.fields, d.twijfel, d.origins), d.id, images), gen = generation;
     flush().then(function () {
       return app().publishHooks(product, { ai: H.aiRecord(d, Date.now()), hooks: H.payload(d) }, function (message) { if (gen === generation) { ui.note = message; renderNote(); } });
@@ -508,6 +511,72 @@
   if (window.ResizeObserver) new ResizeObserver(function () { if (d.photos.length) renderStage(); }).observe($('stage'));
   else window.addEventListener('resize', function () { if (d.photos.length) renderStage(); });
 
+  // ---- Haakjes in elk stuk: een opgeslagen stuk opent hier, met zijn haakjes ----
+  var hashOf = function (path) { var m = /\/([a-f0-9]{64})\.[a-z]+$/.exec(path || ''); return m ? m[1] : ''; };
+  // De foto's van een opgeslagen stuk als bestanden op dit toestel, met hun maat in pixels.
+  function fetchPhotos(list) {
+    return Promise.all(list.map(function (p) {
+      return fetch(p.src).then(function (r) { if (!r.ok) throw Error('Een foto kon niet worden geopend.'); return r.blob(); }).then(function (blob) {
+        var file = new File([blob], 'foto.jpg', { type: blob.type });
+        return createImageBitmap(file).then(function (bitmap) { var out = Object.assign({}, p, { file: file, w: bitmap.width, h: bitmap.height, hash: hashOf(p.path) }); bitmap.close(); return out; });
+      });
+    }));
+  }
+  function openSaved(id) {
+    return flush().then(function () { return app().savedPhotos(id); }).then(function (saved) {
+      // Staat er van dit stuk nog een niet-opgeslagen wijziging op dit toestel (dezelfde versie), dan komt die terug.
+      return store.get(id).catch(function () { return null; }).then(function (kept) {
+        if (kept && kept.draft && kept.draft.edit && kept.draft.version === saved.version && kept.files.length) { load(kept); return; }
+        return Promise.all([fetchPhotos(saved.photos), app().savedHooks(id)]).then(function (got) {
+          var photos = got[0].map(function (p) { return Object.assign(p, { id: H.uuid() }); });
+          stop(); urls.forEach(function (u) { URL.revokeObjectURL(u); });
+          files = new Map(); urls = new Map(); small = new Map(); blank();
+          d = H.fromSaved({ id: id, photos: photos, fields: I.fromRecord(saved.record), origins: got[1].origins, hooks: got[1].hooks, messages: got[1].messages });
+          d.version = saved.version;
+          photos.forEach(function (p) { files.set(p.id, p.file); urls.set(p.id, URL.createObjectURL(p.file)); });
+          ui.photo = (d.photos.filter(function (p) { return p.main; })[0] || d.photos[0] || {}).id || null;
+          // De foto's gaan bij de eerste wijziging mee naar het concept op dit toestel.
+          photosChanged = true;
+          try { localStorage.setItem(OPEN_KEY, d.id); } catch (e) {}
+          // Nog geen haakjes (een stuk van vóór de haakjes): de regisseur kijkt meteen. Wat Nikki invulde blijft staan.
+          if (!d.hooks.length) schedule();
+          renderAll();
+        });
+      });
+    });
+  }
+  // Eén ronde voor de stukken van vóór de haakjes (Martijn, 15 december 2026): per stuk kijkt de regisseur één keer,
+  // en zijn haakjes worden bewaard als voorstel van de AI (add_ai_hooks). Gegevens, versie en status van het stuk
+  // veranderen niet. Eén stuk tegelijk, op de achtergrond; mislukt een stuk, dan volgende keer opnieuw.
+  var TRIED_KEY = 'gsf-haakjes-achteraf', backfilling = null;
+  function tried() { try { var v = JSON.parse(localStorage.getItem(TRIED_KEY)); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+  function backfill(ids) {
+    if (backfilling) return backfilling;
+    var todo = (ids || []).filter(function (id) { return tried().indexOf(id) < 0; }), added = 0;
+    var one = function (id) {
+      return app().savedPhotos(id).then(function (saved) { return fetchPhotos(saved.photos); }).then(function (photos) {
+        return Promise.all(photos.map(function (p) {
+          var scale = Math.min(1, 1024 / Math.max(p.w, p.h));
+          return app().prepareImage(p.file, 1024).then(function (file) { return { file: file, w: Math.max(1, Math.round(p.w * scale)), h: Math.max(1, Math.round(p.h * scale)) }; });
+        })).then(function (list) {
+          return app().regisseur({ files: list.map(function (x) { return x.file; }), sizes: list.map(function (x) { return { w: x.w, h: x.h }; }),
+            internal: photos.map(function (p) { return !!p.internal; }), lists: lists() });
+        }).then(function (result) {
+          var hooks = H.aiHooks(result, photos.map(function (p) { return p.hash; }));
+          return hooks.length ? app().addAiHooks(id, hooks) : 0;
+        });
+      }).then(function (n) {
+        added += Number(n) || 0;
+        try { localStorage.setItem(TRIED_KEY, JSON.stringify(tried().concat([id]).slice(-500))); } catch (e) {}
+      });
+    };
+    backfilling = todo.reduce(function (chain, id) {
+      // Bij de daglimiet of zonder inlog stopt de ronde; een ander probleem slaat alleen dat stuk over.
+      return chain.then(function (stopped) { if (stopped) return true; return one(id).then(function () { return false; }, function (e) { return !!(e && (e.status === 429 || e.status === 401 || e.status === 403)); }); });
+    }, Promise.resolve(false)).then(function () { return added; }).finally(function () { backfilling = null; });
+    return backfilling;
+  }
+
   // ---- Wat de rest van de app mag vragen (app/main.js en Jouw collectie) ----
   window.NikkiHaakjes = {
     // Alleen waarschuwen als het concept niet op dit toestel bewaard kan worden.
@@ -516,7 +585,8 @@
     // De kaarten "niet af" in Jouw collectie.
     concepts: function () {
       return flush().then(store.list).then(function (list) {
-        return list.map(function (c) {
+        // Een niet-opgeslagen wijziging van een opgeslagen stuk is geen nieuw stuk: die komt terug als Nikki het stuk opent.
+        return list.filter(function (c) { return !c.draft.edit; }).map(function (c) {
           var draft = Object.assign(H.draft(c.id), c.draft), main = draft.photos.filter(function (p) { return p.main; })[0] || draft.photos[0];
           var file = main && c.files.filter(function (f) { return f.id === main.id; })[0];
           return { id: c.id, haakjes: true, title: Object.keys(draft.fields).length ? F.title(draft.fields) : '', photo: file ? file.file : null,
@@ -524,6 +594,10 @@
         });
       });
     },
+    // Een opgeslagen stuk openen, met zijn haakjes en gesprekken (Jouw collectie).
+    openSaved: openSaved,
+    // De stukken zonder haakjes krijgen ze in één ronde (Jouw collectie, na het laden).
+    backfill: backfill,
     openConcept: function (id) { return flush().then(function () { return store.get(id); }).then(function (entry) { if (!entry) throw Error('Dit concept staat niet meer op dit toestel.'); load(entry); }); },
     // Een nieuw stuk begint leeg; wat open stond blijft als concept bewaard.
     newPiece: function () { return flush().then(fresh); },

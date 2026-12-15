@@ -218,3 +218,46 @@ test('a removed AI proposal keeps its part, so the knowledge base files the less
   H.remove(d,button.id);
   assert.deepEqual(H.payload(d).corrections.find(c=>c.kind==='verwijderd').before,{naam:'Knoop',waarde:'Hoorn',x:0.52,y:0.5,onderdeel:'knopen'});
 });
+
+test('a saved piece opens with its hooks, conversations and origins; saving it again keeps everything and changes nothing on its own',()=>{
+  const hash=c=>c.repeat(64), key='00000000-0000-4000-8000-000000000009';
+  const record={key,title:'Lange leren jas',description:'Een jas.',priceMinor:12550,material:'Leer',species:'Vermoedelijk vos',model:'Autojas',colour:'Zwart',length:'Lang',fit:'',era:'',details:['Ceintuur'],measurements:[56,null,null,100],furClass:'Alleen kraag of rand',brand:''};
+  const photos=[{id:'p1',path:key+'/'+hash('a')+'.jpg',hash:hash('a'),w:1200,h:1600,role:'Voorkant',main:true,internal:false},{id:'p2',path:key+'/'+hash('b')+'.jpg',hash:hash('b'),w:800,h:800,role:'Label',main:false,internal:true}];
+  const h1='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const d=H.fromSaved({id:key,photos,fields:I.fromRecord(record),origins:{bontsoort:'ai',kleur:'ai'},
+    hooks:[{id:h1,photo:hash('a'),x:'0.3000',y:'0.1080',label:'Kraag',value:'Vos',category:'materiaal',origin:'ai',finding:null,ai_original:{naam:'Kraag',waarde:'Vos'},position:1,part:'kraag'},
+      {id:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',photo:hash('c'),x:0.5,y:0.5,label:'Weg',value:'',category:'overig',origin:'ai',position:2}],
+    messages:[{id:'m2',hook_id:h1,topic:null,role:'mens',body:'Echt vos?',position:2},{id:'m3',hook_id:h1,topic:null,role:'ai',body:'Ja, de haren.',model:'gemini-test',position:3},
+      {id:'m1',hook_id:null,topic:'prijs',role:'mens',body:'125,50',position:1},{id:'m4',hook_id:null,topic:'gemini',role:'ai',body:'Kern van het gesprek',position:4}]});
+  assert.equal(d.id,key);assert.equal(d.edit,true);
+  assert.deepEqual(d.hooks.map(h=>[h.naam,h.photo,h.x,h.herkomst,h.onderdeel]),[['Kraag','p1',0.3,'ai','kraag']],'a hook on a photo that is gone is left out');
+  assert.deepEqual(d.hooks[0].berichten.map(m=>m.tekst),['Echt vos?','Ja, de haren.']);
+  assert.equal(d.fields.bontsoort,'Vos','"Vermoedelijk" of the AI becomes a proposal with doubt again');assert.deepEqual(d.twijfel,['bontsoort']);
+  assert.equal(d.origins.kleur,'ai');assert.equal(d.origins.materiaal,'mens','what Nikki entered before is hers');
+  assert.equal(d.photos.find(p=>p.id==='p2').internal,true);assert.equal(d.photos.find(p=>p.main).id,'p1');
+  // Saving again: the product and the hooks come back as they were, and the conversation the screen does not show stays.
+  const A=F.answers(d.fields,d.twijfel,d.origins);
+  assert.equal(A.bontsoort,'Vermoedelijk vos');assert.equal(A.titel,'Lange leren jas');
+  const p=I.product(A,key,[]);
+  for(const k of ['priceMinor','material','model','colour','length','measurements','details','furClass'])assert.deepEqual(p[k],record[k],k);
+  const out=H.payload(d);
+  assert.deepEqual(out.messages.map(m=>m.id).sort(),['m1','m2','m3','m4']);
+  assert.deepEqual(out.corrections,[]);assert.equal(out.hooks[0].origin,'ai');
+  // Opening and looking is not a correction; changing the AI hook is.
+  H.edit(d,h1,{waarde:'Nerts'});
+  assert.deepEqual(H.payload(d).corrections.map(c=>[c.kind,c.before,c.after]),[['waarde',{waarde:'Vos'},{waarde:'Nerts'}]]);
+  // The regisseur on a piece without hooks fills empty fields only; Nikki's fields stay.
+  const old=H.fromSaved({id:key,photos,fields:I.fromRecord(record),origins:{},hooks:[],messages:[]});
+  H.merge(old,{velden:{materiaal:'Suède',kleur:'Bruin',merk:'Max Mara'},haakjes:[{foto:1,x:0.5,y:0.2,naam:'Knoop',waarde:'Hoorn',categorie:'hardware'}]},['p1','p2']);
+  assert.equal(old.fields.materiaal,'Leer');assert.equal(old.fields.kleur,'Zwart');assert.equal(old.fields.merk,'Max Mara');assert.equal(old.origins.merk,'ai');
+  assert.equal(old.hooks.length,1);
+});
+
+test('the round for older pieces keeps only the hooks of the regisseur, on the stored photos, as AI proposals',()=>{
+  const out=H.aiHooks({velden:{kleur:'Rood'},haakjes:[{foto:2,x:0.4,y:0.3,naam:'Label',waarde:'Max Mara',categorie:'label',onderdeel:'Label'},{foto:9,x:0.1,y:0.1,naam:'Nergens'},{foto:1,x:0.2,y:0.2,naam:''},{foto:1,x:2,y:-1,naam:'Rand',categorie:'raar'}]},['a'.repeat(64),'b'.repeat(64)]);
+  assert.equal(out.length,2);
+  assert.deepEqual({...out[0],id:undefined},{id:undefined,photo:'b'.repeat(64),x:0.4,y:0.3,label:'Label',value:'Max Mara',category:'label',origin:'ai',part:'label',ai:{naam:'Label',waarde:'Max Mara',x:0.4,y:0.3,onderdeel:'label'}});
+  assert.deepEqual([out[1].x,out[1].y,out[1].category],[1,0,'overig'],'kept on the photo');
+  assert.ok(!JSON.stringify(out).includes('Rood'),'no fields');
+  assert.deepEqual(H.aiHooks(null,['a'.repeat(64)]),[]);
+});

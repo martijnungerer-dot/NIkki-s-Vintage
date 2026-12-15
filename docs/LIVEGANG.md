@@ -157,6 +157,10 @@ Daarna laat `npx supabase migration list --linked` beide kanten gelijk zien.
 
 Terugdraaien: de vorige versie van `analyse` opnieuw uitrollen kan altijd. De migratie is uitbreidend (ruimere grenzen, optioneel veld) en hoeft niet terug.
 
+## Haakjes in elk stuk uitrollen
+
+Eerst de database, dan mergen: `node scripts/apply-migration.mjs supabase/migrations/20261216090000_add_ai_hooks.sql`. Voegt alleen de functie `add_ai_hooks` toe. Zonder die functie mislukt alleen de achtergrondronde voor oude stukken (stil, volgende keer opnieuw); openen en opslaan werken wel. Geen nieuwe Edge Function of secret.
+
 ## Haakjes-intake uitrollen
 
 Voor het scherm **Haakjes** ([haakjes-intake/README.md](haakjes-intake/README.md)). **Uitgerold op 14 december 2026** (stap 1 en 2, vanuit de agentomgeving; zie [STATUS.md](STATUS.md)); nog niet getest met een echte inlog. Het scherm staat na merge meteen live voor beheerders, maar werkt pas na stap 1 tot en met 3. Tot die tijd meldt het dat meekijken niet is ingesteld en dat opslaan nog niet kan; Nieuw stuk blijft gewoon werken. De veiligste volgorde is daarom: eerst stap 1 tot en met 3, dan mergen.

@@ -82,6 +82,14 @@ Vastgelegd in `AGENTS.md`, "Merge en uitrol".
   - het potlood staat op het scherm en bewaart een notitie (browsertest).
 
 ### PR 2: kennisbank uit Nikki's werk, zonder extra klikken
+**Gebouwd op 15 december 2026** (nog niet uitgerold; zie [STATUS.md](STATUS.md)). Hoe het werkt:
+- de database-functie `part_knowledge` geeft per onderdeel (en zijn andere namen) hooguit 6 voorbeelden en 10 notities; meest vergelijkbaar eerst (zelfde model stuk +2, elk overeenkomend woord +1), bij gelijke stand het nieuwste;
+- voorbeelden zijn haakjes met herkomst `mens` (met het AI-voorstel als Nikki dat veranderde) en AI-voorstellen die Nikki weghaalde;
+- ook een gesprek over bont, bontsoort, materiaal, merk, model of pasvorm krijgt de kennis van het bijpassende onderdeel;
+- een notitie wordt alleen bewaard als de tekst letterlijk in Nikki's laatste bericht staat, of als haar bericht met "onthoud" begint. Het antwoord eindigt dan met "Onthouden bij …"; mislukt het bewaren, dan zegt het dat niet;
+- **voor Nikki's Gemini-gesprekken (later):** een upload kan notities toevoegen met `add_part_note(gebruiker, onderdeel, tekst, 'gemini')`, alleen vanaf de server. Ze komen dan vanzelf bij de specialist van dat onderdeel;
+- nog niet: een notitie weghalen of verbeteren ("vergeet …"). Dat kan nu alleen een beheerder in Supabase.
+
 - **Bronnen,** alle met herkomst `mens`:
   - haakjes van Nikki: naam, waarde, bevinding;
   - correcties: het AI-voorstel naast Nikki's versie, juist leerzaam;

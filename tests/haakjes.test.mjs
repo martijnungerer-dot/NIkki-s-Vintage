@@ -274,3 +274,29 @@ test('a saved piece keeps the margin of an AI estimate and the species alerts sh
   assert.deepEqual(out.maten,{chest:{marge:2,zekerheid:'middel',bron:'schatting'}});
   assert.deepEqual(out.soortmeldingen,[{soort:'cites',getoond:1,weg:2,opgeslagen:3}],'the earlier alert stays in the report, with when it was saved');
 });
+
+test('the sentence from Nikki\'s Gemini conversation stays at its hook when a saved piece opens again, not in the conversation (16 December)',()=>{
+  const hash='a'.repeat(64), key='00000000-0000-4000-8000-00000000000a', h1='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaab';
+  const d=H.fromSaved({id:key,photos:[{id:'p1',path:key+'/'+hash+'.jpg',hash,w:10,h:10,role:'Voorkant',main:true}],fields:{},origins:{},
+    hooks:[{id:h1,photo:hash,x:0.5,y:0.2,label:'Kraag',value:'Nerts',category:'materiaal',origin:'ai',position:1,part:'kraag'}],
+    messages:[{id:'g1',hook_id:h1,topic:null,role:'ai',body:'Uit je Gemini-gesprek: brede sjaalkraag van nerts.',position:1},{id:'m1',hook_id:h1,topic:null,role:'mens',body:'Klopt dat?',position:2}]});
+  assert.deepEqual(d.hooks[0].gesprek,{id:'g1',uitleg:'brede sjaalkraag van nerts.',fragment:''});
+  assert.deepEqual(d.hooks[0].berichten.map(m=>m.tekst),['Klopt dat?']);
+  const out=H.payload(d).messages.filter(m=>m.hook===h1);
+  assert.deepEqual(out.map(m=>[m.id,m.role,m.body]),[['g1','ai','Uit je Gemini-gesprek: brede sjaalkraag van nerts.'],['m1','mens','Klopt dat?']],'saved again once, unchanged');
+  assert.equal(d.hooks[0].herkomst,'ai','the sentence does not make the hook Nikki\'s');
+});
+
+test('a new Gemini conversation replaces what the old one said at a hook, also at a hook of Nikki (Codex review #92)',()=>{
+  const d=start();H.setChat(d,'Gemini: kraag van nerts.');
+  const said=(uitleg,fragment)=>({...answer,haakjes:[{foto:1,x:0.5,y:0.1,naam:'Kraag',waarde:'Bont',categorie:'materiaal',uit_gesprek:uitleg,fragment}],uit_gesprek:[],gesprek_kern:[]});
+  H.merge(d,said('Gemini zegt nerts.','Gemini: nerts.'),['p1','p2']);
+  const kraag=d.hooks.find(h=>h.naam==='Kraag');assert.equal(kraag.gesprek.uitleg,'Gemini zegt nerts.');
+  H.touch(d,kraag.id);assert.equal(kraag.herkomst,'mens');
+  H.setChat(d,'Gemini: kraag van vos.');
+  assert.equal(kraag.gesprek,undefined,'the old sentence and piece are gone at once');
+  H.merge(d,said('Gemini zegt vos.','Gemini: vos.'),['p1','p2']);
+  const again=d.hooks.find(h=>h.naam==='Kraag');assert.equal(again.id,kraag.id,'Nikki\'s hook stays');
+  assert.deepEqual([again.gesprek.uitleg,again.gesprek.fragment],['Gemini zegt vos.','Gemini: vos.']);
+  H.setChat(d,'');assert.equal(again.gesprek,undefined);
+});

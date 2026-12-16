@@ -156,6 +156,8 @@
     var text = String(tekst || '').trim().slice(0, 30000);
     if (!text) { d.gesprek = null; dropChatNotes(d); d.hooks.forEach(function (h) { delete h.gesprek; }); return null; }
     if (d.gesprek && d.gesprek.tekst === text) return d.gesprek;
+    // Een ander gesprek: wat uit het vorige kwam (ook bij haakjes van Nikki) vervalt; opnieuw kijken vult het weer.
+    d.hooks.forEach(function (h) { delete h.gesprek; });
     d.gesprek = { tekst: text, link: link || '', kern: [], at: Date.now() };
     return d.gesprek;
   }

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHandler as createRegisseur,normalizeResult,CHAT_SCHEMA,RESULT_SCHEMA,CHAT_PROMPT,cleanChat} from '../supabase/functions/regisseur/handler.mjs';
 import {createHandler as createGesprek,shareLink} from '../supabase/functions/gesprek/handler.mjs';
+import {createHandler as createHaakje} from '../supabase/functions/haakje/handler.mjs';
 import {scrubAmounts,cleanChatText,MAX_CHAT_TEXT} from '../supabase/functions/_shared/gesprek.mjs';
 // Nikki's own conversation with Gemini about a piece (docs/haakjes-intake/GEMINI-GESPREK.md): the regisseur
 // reads it as data next to the photos, amounts never reach a model, and function gesprek only ever opens a real
@@ -22,6 +23,7 @@ function setup(create,{staff=true,quota=true,gemini=regisseurAnswer,cloudflare=(
     if(url.includes('/staff?'))return Response.json(staff?[{user_id:user}]:[]);
     if(url.includes('/rpc/consume_'))return Response.json(quota?null:{message:'RATE_LIMIT'},{status:quota?200:400});
     if(url.includes('api.cloudflare.com'))return cloudflare();
+    if(url.includes('/rpc/part_knowledge'))return Response.json({voorbeelden:[],notities:[]});
     return Response.json({candidates:[{content:{parts:[{text:JSON.stringify(gemini)}]}}]});
   };
   const logs=[];
@@ -98,4 +100,30 @@ test('function gesprek: an empty page, a failure or a timeout gives a short code
   for(const s of [fail,busy,slow])assert.ok(!s.logs.join(' ').includes('0a1b2c3d'));
   const money=setup(createGesprek,{cloudflare:()=>Response.json({success:true,result:'Nikki: ik kocht hem voor € 150. Gemini: dat is een mooie nertsjas met een sjaalkraag uit de jaren zestig, kijk naar de dekharen.'})});
   assert.ok(!(await (await money.request(link)).json()).tekst.includes('150'),'amounts are cleaned out before they reach the browser or a model');
+});
+
+test('per hook: one sentence from the conversation and the piece about that part, only with a conversation (16 December)',async()=>{
+  const answer={...regisseurAnswer,haakjes:[{foto:1,x:500,y:100,naam:'Knopen',waarde:'Hoorn',categorie:'hardware',onderdeel:'knopen',uit_gesprek:'Gemini noemt ze hoorn: koel, met een nerf; kocht voor € 20.',fragment:'Nikki: wat voor knopen?\nGemini: Dit lijkt hoorn, zie de nerf. Kostte 20 euro.'},
+    {foto:1,x:500,y:800,naam:'Zoom',waarde:'',categorie:'constructie',onderdeel:'zoom',uit_gesprek:'',fragment:'los fragment zonder zin'}]};
+  const s=setup(createRegisseur,{gemini:answer});
+  const out=await (await s.request({images:[image],gesprek:{tekst:'Gemini: hoornknopen.'}})).json();
+  assert.equal(out.haakjes[0].uit_gesprek,'Gemini noemt ze hoorn: koel, met een nerf; kocht voor [bedrag].');
+  assert.equal(out.haakjes[0].fragment,'Nikki: wat voor knopen?\nGemini: Dit lijkt hoorn, zie de nerf. Kostte [bedrag].');
+  assert.ok(!('uit_gesprek' in out.haakjes[1])&&!('fragment' in out.haakjes[1]),'a piece without a sentence is left out');
+  assert.deepEqual(CHAT_SCHEMA.properties.haakjes.items.required.slice(-2),['uit_gesprek','fragment']);
+  const plain=setup(createRegisseur,{gemini:answer});
+  const none=await (await plain.request({images:[image]})).json();
+  assert.ok(none.haakjes.every(h=>!('uit_gesprek' in h)&&!('fragment' in h)),'without a conversation nothing of it comes back');
+});
+test('the specialist gets the piece of Nikki\'s Gemini conversation about its part, as data and without amounts',async()=>{
+  const talk={antwoord:'Ik zie ook hoorn.',bevinding:null,waarde:null,onderdeel:'knopen',notitie:null,velden:{},maten:{}};
+  const body={onderwerp:{soort:'haakje',naam:'Knopen',waarde:'Hoorn',categorie:'hardware',onderdeel:'knopen',herkomst:'ai'},stuk:{soort:'bontjas',velden:{}},berichten:[]};
+  const s=setup(createHaakje,{gemini:talk});
+  assert.equal((await s.request({...body,gesprek:'Gemini: hoorn, kocht voor € 20.'})).status,200);
+  const call=outside(s).at(-1);const data=call.body.contents[0].parts[0].text;
+  assert.match(data,/"gemini_gesprek":"Gemini: hoorn, kocht voor \[bedrag\]\."/);
+  assert.ok(call.body.systemInstruction.parts[0].text.includes('gemini_gesprek'));
+  const without=setup(createHaakje,{gemini:talk});await without.request(body);
+  assert.ok(!outside(without).at(-1).body.contents[0].parts[0].text.includes('gemini_gesprek'));
+  const bad=setup(createHaakje,{gemini:talk});assert.equal((await bad.request({...body,gesprek:{tekst:'x'}})).status,400);assert.deepEqual(used(bad),[]);
 });

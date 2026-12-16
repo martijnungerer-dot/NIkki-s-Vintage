@@ -120,14 +120,17 @@
       var next = { photo: photo, x: round4(h.x), y: round4(h.y), naam: line(h.naam, MAX_NAME), waarde: line(h.waarde, MAX_VALUE) };
       if (!next.naam) return;
       var lower = next.naam.toLowerCase();
-      // Niet terugzetten wat Nikki weghaalde, en niets bovenop een haakje van Nikki.
+      var fromChat = d.gesprek && typeof h.uit_gesprek === 'string' && h.uit_gesprek.trim() ? { id: uuid(), uitleg: line(h.uit_gesprek, 300), fragment: String(h.fragment || '').trim().slice(0, 1500) } : null;
+      // Niet terugzetten wat Nikki weghaalde, en niets bovenop een haakje van Nikki. Wel krijgt haar haakje
+      // wat haar Gemini-gesprek over dat onderdeel zei, als het dat nog niet had.
       if (d.dismissed.some(function (x) { return x.photo === photo && (x.naam === lower || close(x, next)); })) return;
-      if (d.hooks.some(function (x) { return x.photo === photo && (close(x, next) || x.naam.toLowerCase() === lower); })) return;
+      var same = d.hooks.filter(function (x) { return x.photo === photo && (close(x, next) || x.naam.toLowerCase() === lower); })[0];
+      if (same) { if (fromChat && !same.gesprek) same.gesprek = fromChat; return; }
       var part = line(h.onderdeel, 40).toLowerCase(), ai = { naam: next.naam, waarde: next.waarde, x: next.x, y: next.y };
       // Het onderdeel gaat mee in het voorstel: een weggehaald voorstel komt zo in de kennisbank bij het goede onderdeel.
       if (part) ai.onderdeel = part;
       d.hooks.push({ id: uuid(), addId: null, photo: photo, x: next.x, y: next.y, naam: next.naam, waarde: next.waarde, categorie: CATEGORIES.indexOf(h.categorie) >= 0 ? h.categorie : 'overig',
-        onderdeel: part, herkomst: 'ai', bevinding: '', ai: ai, berichten: [] });
+        onderdeel: part, herkomst: 'ai', bevinding: '', ai: ai, berichten: [], gesprek: fromChat });
     });
     (Array.isArray(r.fotos) ? r.fotos : []).forEach(function (f) {
       var photo = d.photos.filter(function (p) { return p.id === photoIds[f.nr - 1]; })[0];
@@ -140,7 +143,9 @@
     var kind = F.MELDINGEN[r.soortmelding] ? r.soortmelding : null;
     if (d.melding && d.melding.getoond && d.melding.soort !== kind) d.meldingen = (d.meldingen || []).concat([d.melding]).slice(-10);
     d.melding = !kind ? null : d.melding && d.melding.soort === kind ? d.melding : { soort: kind, getoond: null, weg: null };
-    d.ai = { soort: r.soort || '', velden: r.velden || {}, haakjes: Array.isArray(r.haakjes) ? r.haakjes : [], model: r.model || '' };
+    // Het AI-verslag zonder de stukjes gesprek: die blijven op dit toestel (en houden het verslag klein).
+    d.ai = { soort: r.soort || '', velden: r.velden || {}, model: r.model || '',
+      haakjes: (Array.isArray(r.haakjes) ? r.haakjes : []).map(function (h) { var c = Object.assign({}, h); delete c.fragment; return c; }) };
     chatResult(d, r);
     mainPhoto(d);
   }
@@ -149,7 +154,7 @@
   // De tekst (geplakt of uit een deellink) staat alleen in het concept op dit toestel. Leeg = geen gesprek.
   function setChat(d, tekst, link) {
     var text = String(tekst || '').trim().slice(0, 30000);
-    if (!text) { d.gesprek = null; dropChatNotes(d); return null; }
+    if (!text) { d.gesprek = null; dropChatNotes(d); d.hooks.forEach(function (h) { delete h.gesprek; }); return null; }
     if (d.gesprek && d.gesprek.tekst === text) return d.gesprek;
     d.gesprek = { tekst: text, link: link || '', kern: [], at: Date.now() };
     return d.gesprek;
@@ -228,6 +233,8 @@
       if (h.bevinding) out.finding = h.bevinding.slice(0, 1000);
       if (h.ai) out.ai = h.ai;
       hooks.push(out);
+      // Wat Nikki's Gemini-gesprek over dit onderdeel zei: een AI-bericht bij het haakje (telt niet als leervoorbeeld).
+      if (h.gesprek && h.gesprek.id && h.gesprek.uitleg) messages.push({ id: h.gesprek.id, hook: h.id, role: 'ai', body: (CHAT_PREFIX + h.gesprek.uitleg).slice(0, 2000), model: (d.gesprek && d.gesprek.model) || null });
       h.berichten.forEach(function (m) { messages.push({ id: m.id, hook: h.id, role: m.rol, body: m.tekst.slice(0, 2000), model: m.model || null }); });
       // Een haakje dat Nikki zelf zette is ook een les: de AI had het niet gezien.
       if (h.addId) corrections.push({ id: h.addId, hook: h.id, kind: 'toegevoegd', before: null, after: { naam: h.naam, waarde: h.waarde, x: round4(h.x), y: round4(h.y) } });
@@ -286,6 +293,9 @@
         categorie: CATEGORIES.indexOf(row.category) >= 0 ? row.category : 'overig', onderdeel: row.part || '', herkomst: row.origin === 'mens' ? 'mens' : 'ai',
         bevinding: row.finding || '', ai: row.ai_original && typeof row.ai_original === 'object' ? row.ai_original : null,
         berichten: rows.filter(function (m) { return m.hook_id === row.id; }).map(said) });
+      // De zin uit Nikki's Gemini-gesprek komt terug bij het haakje, niet als bericht in het gesprek.
+      var hook = d.hooks[d.hooks.length - 1], note = hook.berichten.filter(function (m) { return m.rol === 'ai' && m.tekst.indexOf(CHAT_PREFIX) === 0; })[0];
+      if (note) { hook.berichten.splice(hook.berichten.indexOf(note), 1); hook.gesprek = { id: note.id, uitleg: note.tekst.slice(CHAT_PREFIX.length), fragment: '' }; }
     });
     d.bewaard = [];
     rows.forEach(function (m) {

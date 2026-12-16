@@ -11,6 +11,10 @@ Korte logboekregels, nieuwste bovenaan. Alleen gecontroleerde feiten; plannen st
 
 ## Logboek
 
+### 16 december 2026 — Gemini-gesprek per haakje (PR, wacht op akkoord Martijn)
+- Op verzoek van Martijn: de regisseur geeft per haakje één zin uit Nikki's Gemini-gesprek ("Uit je Gemini-gesprek: …") en het stukje gesprek over dat onderdeel; de specialist van dat haakje krijgt dat stukje mee. Geen migratie; functies `regisseur` en `haakje` gewijzigd. Details: [GEMINI-GESPREK.md](haakjes-intake/GEMINI-GESPREK.md).
+- Gecontroleerd lokaal (Node 22, niet 24): `npm test` 159/159, volledige `npm run test:browser`, `npm run check`. Niet uitgerold; echte Gemini niet getest.
+
 ### 16 december 2026 — haakjes in elk stuk live
 - Na akkoord van Martijn: migratie `add_ai_hooks` uitgevoerd via `scripts/apply-migration.mjs` (functie bestaat; alleen ingelogde gebruikers mogen hem aanroepen, anoniem niet) en PR #90 gemerged. Live gecontroleerd: de knop Haakjes is weg en de nieuwe code staat in `views.js`. De ronde voor de 3 oude stukken start zodra Nikki Jouw collectie opent; nog niet gezien met een echte inlog.
 

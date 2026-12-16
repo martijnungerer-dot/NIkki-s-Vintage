@@ -164,7 +164,10 @@
     var control = talkAbort = new AbortController();
     var subject = hook ? { soort: 'haakje', naam: hook.naam || 'Haakje', waarde: hook.waarde, categorie: hook.categorie, onderdeel: hook.onderdeel || '', herkomst: hook.ai ? 'ai' : 'mens' } : { soort: 'veld', veld: F.topic(ref) };
     Promise.resolve(hook ? cropOf(hook).catch(function () { return null; }) : null).then(function (crop) {
-      return app().talk({ onderwerp: subject, uitsnede: crop, stuk: piece(), berichten: H.recent(list), lists: lists() }, control.signal);
+      var talk = { onderwerp: subject, uitsnede: crop, stuk: piece(), berichten: H.recent(list), lists: lists() };
+      // Wat Nikki's eigen Gemini-gesprek over dit onderdeel zei, gaat mee naar de specialist.
+      if (hook && hook.gesprek && hook.gesprek.fragment) talk.gesprek = hook.gesprek.fragment;
+      return app().talk(talk, control.signal);
     }).then(function (answer) {
       if (gen !== generation || control.signal.aborted) return;
       H.say(list, 'ai', answer.antwoord, answer.model);
@@ -309,6 +312,7 @@
     var changed = function () { H.edit(d, hook.id, { naam: naam.value, waarde: waarde.value }); keep(); renderStage(); };
     naam.addEventListener('input', changed); waarde.addEventListener('input', changed);
     row.append(naam, waarde); form.append(row);
+    if (hook.gesprek && hook.gesprek.uitleg) form.append(el('p', 'finding', 'Uit je Gemini-gesprek: ' + hook.gesprek.uitleg, { id: 'h-gesprek' }));
     if (hook.bevinding) form.append(el('p', 'finding', hook.bevinding));
     form.append(chat(hook.berichten), sayRow('Vraag of vertel iets…'));
     var tools = el('div', 'row end');

@@ -35,7 +35,10 @@ export const RESULT_SCHEMA={type:'object',additionalProperties:false,required:['
   waarschuwingen:{type:'array',items:{type:'string'}}}};
 // Met een gesprek erbij: per gegeven één zin wat het gesprek erover zei, en de kern van het gesprek.
 export const CHAT_FIELDS=[...DOUBT,'bijzonderheden'];
+// Per haakje bovendien één zin uit het gesprek en het stukje gesprek over dat onderdeel (voor de specialist).
+const HOOK_ITEM=RESULT_SCHEMA.properties.haakjes.items;
 export const CHAT_SCHEMA={...RESULT_SCHEMA,required:[...RESULT_SCHEMA.required,'uit_gesprek','gesprek_kern'],properties:{...RESULT_SCHEMA.properties,
+  haakjes:{type:'array',items:{...HOOK_ITEM,required:[...HOOK_ITEM.required,'uit_gesprek','fragment'],properties:{...HOOK_ITEM.properties,uit_gesprek:{type:'string'},fragment:{type:'string'}}}},
   uit_gesprek:{type:'array',items:{type:'object',additionalProperties:false,required:['veld','uitleg'],properties:{veld:{type:'string',enum:CHAT_FIELDS},uitleg:{type:'string'}}}},
   gesprek_kern:{type:'array',items:{type:'string'}}}};
 // Gemini wijst van zichzelf punten aan op een schaal van 0 tot 1000; Claude werkt het best met
@@ -55,6 +58,7 @@ export const CHAT_PROMPT=`
 - Wat Nikki zelf in het gesprek zegt te zien, te voelen of te lezen (bijvoorbeeld een labeltekst of hoe het haar voelt) weegt zwaarder dan een gok, maar blijft een voorstel.
 - Neem geen prijzen, bedragen, inkoop, namen van personen of adressen over.
 - Zet in uit_gesprek per veld dat het gesprek hielp hooguit één korte zin (hooguit 25 woorden) waarom, zodat Nikki ervan leert, bijvoorbeeld waaraan je de bontsoort herkent. Alleen velden die je ook invulde.
+- Zegt het gesprek iets over het onderdeel van een haakje, zet dan bij dat haakje in uit_gesprek één korte zin (hooguit 25 woorden) wat het gesprek erover zei en waaraan je het herkent, en in fragment het stukje gesprek over dat onderdeel, zo letterlijk mogelijk (hooguit 120 woorden). Zegt het gesprek er niets over, laat beide leeg.
 - Zet in gesprek_kern hooguit acht korte vaststellingen uit het gesprek over dit stuk (materiaal, soort, stijl, periode, herkenningspunten), elk hooguit 25 woorden, zonder bedragen of namen van personen.`;
 // Het gesprek uit de aanvraag: {tekst}. null zonder gesprek, 'BAD' als het niet klopt.
 export function cleanChat(raw){
@@ -107,7 +111,12 @@ export function normalizeResult(raw,{count,provider,sizes=[],chat=false}){
     }else{x=h.x/1000;y=h.y/1000;}
     const key=h.foto+'|'+naam.toLowerCase();if(seen.has(key))continue;seen.add(key);
     const categorie=CATEGORIES.includes(h.categorie)?h.categorie:'overig';
-    haakjes.push({foto:h.foto,x:unit(x),y:unit(y),naam,waarde:clean(h.waarde,80),categorie,onderdeel:partOf({onderdeel:h.onderdeel,naam,categorie})});
+    const hook={foto:h.foto,x:unit(x),y:unit(y),naam,waarde:clean(h.waarde,80),categorie,onderdeel:partOf({onderdeel:h.onderdeel,naam,categorie})};
+    if(chat){
+      const uitleg=scrubAmounts(clean(h.uit_gesprek,240)),fragment=typeof h.fragment==='string'?cleanChatText(h.fragment).slice(0,1200):'';
+      if(uitleg){hook.uit_gesprek=uitleg;if(fragment)hook.fragment=fragment;}
+    }
+    haakjes.push(hook);
   }
   const fotos=(Array.isArray(raw.fotos)?raw.fotos:[]).filter(f=>f&&Number.isInteger(f.nr)&&f.nr>=1&&f.nr<=count).slice(0,count).map(f=>({nr:f.nr,rol:ROLES.includes(f.rol)?f.rol:'Overig'}));
   const waarschuwingen=(Array.isArray(raw.waarschuwingen)?raw.waarschuwingen:[]).map(x=>clean(x,300)).filter(Boolean).slice(0,5);

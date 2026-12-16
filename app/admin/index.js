@@ -80,5 +80,5 @@ export function createAdmin({api,$,show}) {
     });
     collection.startRenewal();
   }
-  return {state,say,refresh:collection.refresh,start};
+  return {state,say,refresh:collection.refresh,hydrate:collection.hydrate,start};
 }

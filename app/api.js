@@ -186,6 +186,24 @@ export class Api {
     try { return await this.request('/rest/v1/rpc/save_garment_with_hooks', {method:'POST',body:{p_id:product.key,p_data:data,p_version:version,p_internal:internal,p_ai:ai,p_hooks}}); }
     catch(e) { if(e.status === 404) e.message = 'Dit stuk is niet opgeslagen: de database is nog niet bijgewerkt voor haakjes. Je invoer blijft op dit toestel staan; vraag Martijn om hulp.'; throw e; }
   }
+  // Haakjes in elk stuk: the saved hooks, their conversations and per field ai/mens of one piece (staff only, RLS).
+  // No fallback to "no hooks": a failed read must stop the edit, otherwise saving would remove them.
+  async savedHooks(id) {
+    const q = encodeURIComponent(id);
+    const [hooks, messages, origins] = await Promise.all([
+      this.request('/rest/v1/garment_hooks?select=id,photo,x,y,label,value,category,origin,finding,ai_original,position,part&garment_id=eq.' + q),
+      this.request('/rest/v1/hook_messages?select=id,hook_id,topic,role,body,model,position&garment_id=eq.' + q),
+      this.request('/rest/v1/garment_private?select=field_origins,ai_suggestion&id=eq.' + q)]);
+    // The AI report (staff only) brings back margins of estimated sizes and the species alerts shown before.
+    return {hooks: Array.isArray(hooks) ? hooks : [], messages: Array.isArray(messages) ? messages : [], origins: origins?.[0]?.field_origins || {}, ai: origins?.[0]?.ai_suggestion || null};
+  }
+  // Which pieces have hooks already (for the one round that gives older pieces their hooks).
+  async hookedIds() {
+    const rows = await this.request('/rest/v1/garment_hooks?select=garment_id&limit=10000');
+    return new Set((Array.isArray(rows) ? rows : []).map(r => r.garment_id));
+  }
+  // AI proposals as hooks for a saved piece without hooks (add_ai_hooks). Never changes the piece itself.
+  addAiHooks(id, hooks) { return this.request('/rest/v1/rpc/add_ai_hooks', {method:'POST', body:{p_id:id, p_hooks:hooks}}); }
   // Internal photos of one piece, with short-lived signed links. Staff only (RLS).
   async internalPhotos(id) {
     // No fallback to "no photos": a failed read must stop the edit, otherwise saving would drop them.

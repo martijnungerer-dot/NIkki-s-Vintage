@@ -196,7 +196,7 @@
     // Alleen dat er een eigen Gemini-gesprek meeging en hoe; de tekst en de link blijven op het toestel.
     if (chat) out.gesprek = chat;
     // Alle getoonde soortmeldingen, ook eerdere, met wanneer Nikki ze zag, wegtikte en toch opsloeg.
-    if (shown.length) out.soortmeldingen = shown.map(function (m) { return { soort: m.soort, getoond: m.getoond, weg: m.weg, opgeslagen: now }; });
+    if (shown.length) out.soortmeldingen = shown.map(function (m) { return { soort: m.soort, getoond: m.getoond, weg: m.weg, opgeslagen: m.opgeslagen || now }; });
     return out;
   }
   // Eén hoofdfoto: die Nikki koos, anders de voorkant, anders de eerste foto die de boetiek in mag.
@@ -247,8 +247,69 @@
       corrections.push({ id: c.id, hook: field ? null : c.ref, kind: c.kind, before: c.before === undefined ? null : c.before, after: c.after === undefined ? null : c.after });
     });
     F.DEFS.forEach(function (def) { if (F.has(d.fields[def.key]) && d.origins[def.key]) origins[def.key] = d.origins[def.key]; });
+    // Berichten van een opgeslagen stuk die dit scherm niet toont (bijvoorbeeld de kern van een eerder Gemini-gesprek):
+    // ze gaan ongewijzigd mee terug, want opslaan vervangt alle berichten van het stuk.
+    var seen = {}; messages.forEach(function (m) { seen[m.id] = true; });
+    (d.bewaard || []).forEach(function (m) { if (!seen[m.id]) messages.unshift({ id: m.id, topic: m.topic, role: m.role, body: m.body, model: m.model || null }); });
     return { hooks: hooks, messages: messages.slice(-500), corrections: corrections.slice(-500), origins: origins };
   }
+  // ---- Een opgeslagen stuk opnieuw openen (docs/haakjes-intake/README.md, "Haakjes in elk stuk") ----
+  // saved: { id, photos: [{ id, hash, w, h, role, main, internal }], fields (I.fromRecord), origins (garment_private.field_origins),
+  // hooks (rijen uit garment_hooks), messages (rijen uit hook_messages) }. Een gegeven zonder bekende herkomst is van Nikki:
+  // zij voerde het eerder in. Een "Vermoedelijk …" van de AI wordt weer een gewoon voorstel met twijfel.
+  function fromSaved(saved) {
+    var d = draft(saved.id), byHash = {}, origins = saved.origins && typeof saved.origins === 'object' ? saved.origins : {};
+    d.edit = true;
+    d.photos = saved.photos.map(function (p) { byHash[p.hash] = p.id; return { id: p.id, path: p.path, w: p.w, h: p.h, role: p.role || 'Detail', roleByHand: true, internal: !!p.internal, main: !!p.main && !p.internal, mainByHand: !!p.main && !p.internal }; });
+    F.DEFS.forEach(function (def) {
+      var value = (saved.fields || {})[def.key];
+      if (!F.has(value)) return;
+      var origin = origins[def.key] === 'ai' ? 'ai' : 'mens';
+      if (origin === 'ai' && typeof value === 'string' && /^Vermoedelijk /.test(value)) {
+        var rest = value.slice(13); value = rest.charAt(0).toUpperCase() + rest.slice(1); d.twijfel.push(def.key);
+      }
+      d.fields[def.key] = value; d.origins[def.key] = origin;
+    });
+    // Uit het bewaarde AI-verslag: marge, zekerheid en bron van een geschatte maat die nog van de AI is (zo blijft
+    // "±" zichtbaar en laat de regisseur hem staan), en de soortmeldingen die Nikki eerder zag (die geschiedenis blijft).
+    var report = saved.ai && typeof saved.ai === 'object' ? saved.ai : {};
+    if (report.maten && typeof report.maten === 'object') Object.keys(report.maten).forEach(function (k) {
+      var m = report.maten[k];
+      if (F.BY[k] && F.BY[k].soort === 'cm' && d.origins[k] === 'ai' && m && typeof m === 'object') d.maten[k] = { marge: m.marge, zekerheid: m.zekerheid, bron: m.bron };
+    });
+    if (Array.isArray(report.soortmeldingen)) d.meldingen = report.soortmeldingen.filter(function (m) { return m && F.MELDINGEN[m.soort]; }).map(function (m) { return { soort: m.soort, getoond: m.getoond || null, weg: m.weg || null, opgeslagen: m.opgeslagen || null }; }).slice(-10);
+    var rows = (saved.messages || []).slice().sort(function (a, b) { return a.position - b.position; });
+    var said = function (m) { var out = { id: m.id, rol: m.role === 'ai' ? 'ai' : 'mens', tekst: String(m.body) }; if (m.model) out.model = m.model; return out; };
+    (saved.hooks || []).slice().sort(function (a, b) { return a.position - b.position; }).forEach(function (row) {
+      var photo = byHash[row.photo]; if (!photo || d.hooks.length >= MAX_HOOKS) return;
+      d.hooks.push({ id: row.id, addId: null, photo: photo, x: round4(Number(row.x)), y: round4(Number(row.y)), naam: line(row.label, MAX_NAME), waarde: line(row.value, MAX_VALUE),
+        categorie: CATEGORIES.indexOf(row.category) >= 0 ? row.category : 'overig', onderdeel: row.part || '', herkomst: row.origin === 'mens' ? 'mens' : 'ai',
+        bevinding: row.finding || '', ai: row.ai_original && typeof row.ai_original === 'object' ? row.ai_original : null,
+        berichten: rows.filter(function (m) { return m.hook_id === row.id; }).map(said) });
+    });
+    d.bewaard = [];
+    rows.forEach(function (m) {
+      if (m.hook_id) return;
+      if (!F.BY[m.topic]) { d.bewaard.push({ id: m.id, topic: m.topic, role: m.role, body: m.body, model: m.model || null }); return; }
+      var message = said(m); if (message.rol === 'ai' && message.tekst.indexOf(CHAT_PREFIX) === 0) message.bron = CHAT_TOPIC;
+      (d.topics[m.topic] = d.topics[m.topic] || []).push(message);
+    });
+    mainPhoto(d);
+    return d;
+  }
+  // Haakjes achteraf voor een opgeslagen stuk (functie add_ai_hooks): alleen de haakjes uit het antwoord van de
+  // regisseur, als voorstel van de AI. De gegevens van het stuk blijven zoals Nikki ze opsloeg. hashes: per
+  // verstuurde foto de bestandsnaam (inhoudshash) van de opgeslagen foto.
+  function aiHooks(result, hashes) {
+    var t = draft();
+    t.photos = hashes.map(function (h) { return { id: h, w: 1, h: 1, role: 'Detail', internal: false, main: false, roleByHand: true }; });
+    merge(t, { haakjes: result && result.haakjes }, hashes);
+    return t.hooks.map(function (h) {
+      var out = { id: h.id, photo: h.photo, x: h.x, y: h.y, label: h.naam, value: h.waarde, category: h.categorie, origin: 'ai', ai: h.ai };
+      if (h.onderdeel) out.part = h.onderdeel;
+      return out;
+    });
+  }
   root.GSFHaakjes.hooks = { CATEGORIES: CATEGORIES, MAX_HOOKS: MAX_HOOKS, uuid: uuid, draft: draft, find: find, onPhoto: onPhoto, add: add, edit: edit, touch: touch, remove: remove, tidy: tidy, say: say, recent: recent,
-    finding: finding, setPart: setPart, setField: setField, merge: merge, mainPhoto: mainPhoto, removePhoto: removePhoto, payload: payload, aiRecord: aiRecord, measure: measure, talkField: talkField, setChat: setChat, CHAT_TOPIC: CHAT_TOPIC };
+    finding: finding, setPart: setPart, setField: setField, merge: merge, mainPhoto: mainPhoto, removePhoto: removePhoto, payload: payload, fromSaved: fromSaved, aiHooks: aiHooks, aiRecord: aiRecord, measure: measure, talkField: talkField, setChat: setChat, CHAT_TOPIC: CHAT_TOPIC };
 })(typeof window !== 'undefined' ? window : globalThis);

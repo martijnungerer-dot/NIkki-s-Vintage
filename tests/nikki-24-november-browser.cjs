@@ -12,7 +12,7 @@ const {answer}=require('./intake-helper.cjs');
     try{
       await p.setViewportSize({width,height});await f.login();
       const intake=p.frameLocator('#intake');
-      await p.locator('#new').click();await intake.locator('label.camera').waitFor();
+      await p.evaluate(()=>window.NikkiApp.oldIntake());await intake.locator('label.camera').waitFor();
       const png=c=>p.evaluate(colour=>{const k=document.createElement('canvas');k.width=300;k.height=400;const x=k.getContext('2d');x.fillStyle=colour;x.fillRect(0,0,300,400);return k.toDataURL().split(',')[1];},c);
       await intake.locator('#files').setInputFiles([{name:'a.png',mimeType:'image/png',buffer:Buffer.from(await png('#5a3b2a'),'base64')},{name:'b.png',mimeType:'image/png',buffer:Buffer.from(await png('#933'),'base64')}]);
       await intake.getByRole('button',{name:'Zelf invullen'}).click();await intake.locator('#question').waitFor();

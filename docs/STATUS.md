@@ -11,6 +11,11 @@ Korte logboekregels, nieuwste bovenaan. Alleen gecontroleerde feiten; plannen st
 
 ## Logboek
 
+### 15 december 2026 — haakjes in elk stuk (PR, niet gemerged of uitgerold)
+- Op verzoek van Martijn: Nieuw stuk opent het haakjesscherm, de knop Haakjes is weg, en een opgeslagen stuk opent met zijn bewaarde haakjes en gesprekken. Oude stukken krijgen in één ronde haakjes van de regisseur (Martijns keuze), via de nieuwe functie `add_ai_hooks` (migratie `20261216090000_add_ai_hooks.sql`, alleen toevoegend). Details: [haakjes-intake/README.md](haakjes-intake/README.md#haakjes-in-elk-stuk-15-december-2026).
+- Live gecontroleerd (alleen lezen): 3 stukken (2 in de boetiek, 1 verkocht), geen van drieën heeft haakjes.
+- Gecontroleerd lokaal (Node 22, niet 24): `npm run build`, `npm test` 156/156, volledige `npm run test:browser` inclusief `tests/haakjes-elk-stuk-browser.cjs`, `npm run check`. Echte Gemini en een echte inlog niet getest.
+
 ### 15 december 2026 — kennisbank en Gemini-gesprek uitgerold
 - Op verzoek van Martijn vanuit de agentomgeving uitgerold (PR #87 en #88 stonden al op `main`). Migratie `part_knowledge` via `scripts/apply-migration.mjs`; tabel `part_notes` bestaat (leeg). Functies `haakje`, `regisseur` en `gesprek` uitgerold; zonder inlog antwoorden alle drie `LOGIN_REQUIRED`.
 - Cloudflare-secrets `CLOUDFLARE_ACCOUNT_ID` en `CLOUDFLARE_BROWSER_TOKEN` nog niet gezet: plakken van een gesprek werkt, een deellink nog niet. Nog niet getest met een echte inlog, foto's of een gesprek.

@@ -20,7 +20,7 @@ const photos=async page=>[{name:'voor.png',mimeType:'image/png',buffer:Buffer.fr
 const calls=(state,path)=>state.requests.filter(r=>r.path===path);
 async function open(width,height,options={}){
   const f=await fixture(width,options);await f.page.setViewportSize({width,height});await f.login();
-  await f.page.locator('#new-haakjes').click();
+  await f.page.locator('#new').click();
   const h=f.page.frameLocator('#haakjes');await h.locator('#pick').waitFor();
   return {...f,h};
 }

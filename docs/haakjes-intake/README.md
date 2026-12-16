@@ -2,6 +2,22 @@
 
 Stand van 13 december 2026. De opdracht staat in de [brief](haakjes-intake-brief.md) (besluiten in sectie 11), het voorbeeld in [haakjes-demo.html](haakjes-demo.html). **Gebouwd en getest met nagebootste diensten; niet uitgerold naar Supabase en niet getest met echte Gemini of Claude.** Uitrollen: zie [LIVEGANG.md](../LIVEGANG.md#haakjes-intake-uitrollen).
 
+## Haakjes in elk stuk (15 december 2026)
+
+Op verzoek van Martijn is Haakjes geen losse knop meer, maar de manier waarop elk stuk werkt.
+
+- **Nieuw stuk** opent het haakjesscherm: foto's kiezen, en de regisseur zoekt meteen uit wat het stuk is en vertelt het met haakjes. Het ballonnetje voor Nikki's eigen Gemini-gesprek staat naast de foto's. De aparte knop Haakjes is weg.
+- **Een opgeslagen stuk openen** gaat ook naar dit scherm, met de bewaarde haakjes, gesprekken en per gegeven `ai`/`mens`. Wat Nikki eerder invulde (zonder bekende herkomst) is van haar; een "Vermoedelijk …" van de AI wordt weer een voorstel met vraagteken. Opslaan gebruikt dezelfde versie en de al opgeslagen foto's (geen nieuwe upload). Berichten die dit scherm niet toont, zoals de kern van een eerder Gemini-gesprek, gaan ongewijzigd mee terug. Een niet-opgeslagen wijziging blijft op het toestel en komt terug bij openen, zonder rode kaart.
+- **Oude stukken in één ronde** (Martijns keuze): na het laden van Jouw collectie kijkt de regisseur op de achtergrond één keer naar elk stuk zonder haakjes (ook verkochte). Zijn haakjes worden bewaard als voorstel van de AI met de nieuwe functie `add_ai_hooks` (migratie `20261216090000_add_ai_hooks.sql`, alleen toevoegend). Die verandert niets aan het stuk zelf (gegevens, versie, status), schrijft alleen haakjes met herkomst `ai`, en doet niets als het stuk al haakjes heeft. Gelukte stukken onthoudt het toestel (`gsf-haakjes-achteraf`); bij de daglimiet of zonder inlog stopt de ronde en gaat ze de volgende keer verder. Opent Nikki een stuk voordat de ronde er was, dan kijkt de regisseur bij het openen.
+- **Het oude Nieuw stuk** staat niet meer op het scherm. Het blijft als terugval voor zijn eigen rode concepten en via `NikkiApp.oldIntake()` (tests), tot het wordt verwijderd.
+
+| Jouw collectie, 390 px | Bestaand stuk, 390 px | 320 px |
+| --- | --- | --- |
+| ![Collectie](../screenshots/haakjes-elk-stuk/collectie-390.png) | ![Bestaand stuk](../screenshots/haakjes-elk-stuk/bestaand-390.png) | ![Bestaand stuk](../screenshots/haakjes-elk-stuk/bestaand-320.png) |
+| | ![Haakje met gesprek](../screenshots/haakjes-elk-stuk/bestaand-haakje-390.png) | ![Haakje met gesprek](../screenshots/haakjes-elk-stuk/bestaand-haakje-320.png) |
+
+Tests: `tests/haakjes-elk-stuk-browser.cjs`, en in `tests/haakjes.test.mjs` en `tests/garment-hooks.test.mjs`.
+
 ## Wat Nikki ziet
 
 Jouw collectie heeft naast de titel een knop **Haakjes** (proef; op de smalste telefoons alleen de punt). Het rooster met de kaart Nieuw stuk is niet veranderd en het oude Nieuw stuk werkt zoals het was.
@@ -71,6 +87,5 @@ Voor het leren (zie [AI-SAMENWERKING.md](../AI-SAMENWERKING.md#modellen-en-leren
 
 ## Nog niet
 
-- Een opgeslagen stuk opnieuw openen met zijn haakjes. Bewerken gaat nu via het oude Nieuw stuk; dat bewaart de gegevens en foto's en laat de haakjes ongemoeid zolang de foto's blijven.
 - Haakjes verslepen, meerdere specialisten per categorie, de testset van 20 tot 30 stukken en de modelvergelijking, voorbeelden van Nikki meegeven aan de modellen, verder werken op een ander apparaat.
 - De plaatsing op de telefoon is versie 1 (punten op de foto, labels op een rij eronder). Daarover itereren we in `layout.js`.

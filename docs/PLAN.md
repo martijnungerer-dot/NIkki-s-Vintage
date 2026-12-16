@@ -18,8 +18,9 @@ Wat klaar is, wat nu komt en wat later komt. De gebeurtenissen staan in [STATUS.
    - PR 2: kennisbank uit Nikki's werk, met "onthoud …"-notities;
    - PR 3: meten per onderdeel (bekeken, ongewijzigd, aangepast);
    - later: opschalen en een testset voor de modelkeuze.
-3. **Eén tik "Klaar voor de winkel"** in de haakjes-intake ([AI-SAMENWERKING.md](AI-SAMENWERKING.md)).
-4. **Het oude Nieuw stuk uitfaseren** zodra de haakjes-intake bewezen werkt.
+3. **Haakjes in elk stuk** (PR, wacht op akkoord): Nieuw stuk en elk opgeslagen stuk openen met haakjes; oude stukken krijgen ze in één ronde.
+4. **Eén tik "Klaar voor de winkel"** in de haakjes-intake ([AI-SAMENWERKING.md](AI-SAMENWERKING.md)).
+5. **Het oude Nieuw stuk verwijderen** zodra de haakjes-intake bewezen werkt (het staat al niet meer op het scherm).
 
 ## Daarna
 

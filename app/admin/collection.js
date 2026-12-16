@@ -68,12 +68,13 @@ export function createCollection({api,$,state,show,say,shopStatus,action,control
     open.addEventListener('click',()=>action(async()=>{
       if(pendingSold.has(row.id))return;
       // An unfinished piece stays on this device as a concept (red card); only if this device cannot store it, ask first.
-      const lost=(()=>{try{return !!intake().cannotKeep();}catch{return true;}})();
+      const lost=(()=>{try{return !!haakjes().needsLeaveWarning();}catch{return true;}})();
       if(lost&&!confirm('Bewaren op dit toestel lukt niet: je niet-opgeslagen invoer gaat verloren. Toch dit stuk openen?'))return;
+      // Haakjes in elk stuk (Martijn, 15 December 2026): a saved piece opens in the haakjes screen, with its hooks.
       const version=row.version;
-      await intake().load(await hydrate(row),{version});
+      await haakjes().openSaved(row.id);
       state.editVersions.set(row.id,version);
-      show('intake');say('Stuk geopend.');
+      show('haakjes');say('Stuk geopend.');
     }));
     const foot=el('div','piece-foot'), status=el('span','piece-status',sold?'Verkocht':pending?'Wordt verkocht voor '+euro(entry.price)+'…':'In de boetiek');
     foot.append(status);
@@ -205,6 +206,15 @@ export function createCollection({api,$,state,show,say,shopStatus,action,control
     shopStatus('');
     await loadConcepts();
     render();
+    if(state.staff)backfill();
+  }
+  // Older pieces (saved before the haakjes) get their hooks in one round, in the background (Martijn, 15 December 2026).
+  // It never changes a piece; a failure only means the next refresh tries again.
+  function backfill(){
+    api.hookedIds().then(have=>{
+      const ids=state.rows.filter(r=>!have.has(r.id)).map(r=>r.id);
+      if(ids.length)return haakjes().backfill(ids);
+    }).catch(()=>{});
   }
   function startRenewal(){
   // Renew photo links (valid for one hour) before they expire; don't overwrite the in-progress intake form.
@@ -213,9 +223,8 @@ export function createCollection({api,$,state,show,say,shopStatus,action,control
   setInterval(renew,5*60*1000);
   document.addEventListener('visibilitychange',renew);
   }
-  // Nieuw stuk always starts empty; whatever was open stays on this device as a concept.
-  $('new').addEventListener('click',()=>{try{intake().newPiece();}catch{}},{capture:true});
-  $('new-haakjes').addEventListener('click',()=>{try{haakjes().newPiece();}catch{}},{capture:true});
+  // Nieuw stuk always starts empty, in the haakjes screen; whatever was open stays on this device as a concept.
+  $('new').addEventListener('click',()=>{try{haakjes().newPiece();}catch{}},{capture:true});
   return {refresh,hydrate,startRenewal,draftCount:async()=>{
     let count=0;
     try{count+=await intake().draftCount();}catch{}

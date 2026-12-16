@@ -38,7 +38,7 @@ async function sizes(h,label){
     const {page,state}=f;
     try{
       await page.setViewportSize({width,height});await f.login();
-      await page.locator('#new-haakjes').click();
+      await page.locator('#new').click();
       const h=page.frameLocator('#haakjes');await h.locator('#pick').waitFor();
       await h.locator('#file').setInputFiles([{name:'voor.png',mimeType:'image/png',buffer:Buffer.from(await coat(page),'base64')}]);
       await h.locator('.dot').first().waitFor();

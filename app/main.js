@@ -50,6 +50,24 @@ window.NikkiApp={
   editVersion:key=>admin.state.editVersions.get(key),
   restoreEditVersion(key,version){if(Number.isInteger(version))admin.state.editVersions.set(key,version);},
   internalPhotos:id=>api.internalPhotos(id),
+  // Haakjes in elk stuk: every photo of a saved piece (boutique and only-for-checking) with a short-lived link,
+  // its saved hooks, and the round that gives older pieces their hooks. Staff only.
+  async savedPhotos(id){
+    if(!admin.state.staff)throw Error('Log eerst in.');
+    const row=admin.state.rows.find(r=>r.id===id);if(!row)throw Error('Dit stuk staat niet meer in de collectie. Vernieuw de collectie.');
+    const record=await admin.hydrate(row),internal=await api.internalPhotos(id);
+    return {record,version:row.version,photos:record.images.map(i=>({path:i.path,src:i.src,role:i.role,main:!!i.main,internal:false})).concat(internal.map(i=>({path:i.path,src:i.src,role:i.role,main:false,internal:true})))};
+  },
+  savedHooks(id){if(!admin.state.staff)return Promise.reject(Error('Log eerst in.'));return api.savedHooks(id);},
+  addAiHooks(id,hooks){if(!admin.state.staff)return Promise.reject(Error('Log eerst in.'));return api.addAiHooks(id,hooks);},
+  // The old Nieuw stuk is a fallback until it is phased out (docs/PLAN.md): not on screen any more, only
+  // for its own unfinished concepts and from here. With an id it opens that saved piece in the old form.
+  async oldIntake(id){
+    const old=$('intake').contentWindow.NikkiIntake;
+    if(id){const row=admin.state.rows.find(r=>r.id===id);await old.load(await admin.hydrate(row),{version:row.version});admin.state.editVersions.set(id,row.version);}
+    else await old.newPiece();
+    show('intake');
+  },
   openAccount:()=>show('manage'),
   // Called once the user is confirmed as staff: put back an unsaved piece (concept) from this device.
   staffReady(){try{return $('intake').contentWindow.NikkiIntake?.restoreDraft()??Promise.resolve(false);}catch{return Promise.resolve(false);}},

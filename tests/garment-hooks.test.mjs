@@ -179,3 +179,32 @@ test('the knowledge base learns only from Nikki: her hooks, her corrections and 
     await as('anon',null,async()=>{await assert.rejects(()=>db.query('select * from public.part_notes'),/permission denied/);});
   }finally{await db.close();}
 });
+
+test('older pieces get AI hooks in one round without any change to the piece, and never on top of existing hooks',async()=>{
+  const {db,as,save,count}=await database();
+  try{
+    const ai=(n,extra={})=>({id:uuid(200+n),photo:hash('a'),x:0.1*n,y:0.5,label:'Knoop '+n,value:'Hoorn',category:'hardware',origin:'ai',part:'Knopen',ai:{naam:'Knoop '+n,waarde:'Hoorn'},...extra});
+    const add=list=>db.query('select public.add_ai_hooks($1,$2) as n',[id,JSON.stringify(list)]);
+    // A piece saved before the haakjes: no hooks. Sold, to show that the status stays.
+    await as('authenticated',staff,async()=>{await save({hooks:[],messages:[],corrections:[],origins:{}});});
+    await db.query("update public.garments set status='sold' where id=$1",[id]);
+    const before=(await db.query('select data,version,status from public.garments where id=$1',[id])).rows[0];
+    await as('anon',null,async()=>{await assert.rejects(()=>add([ai(1)]),/permission denied/);});
+    await as('authenticated',outsider,async()=>{await assert.rejects(()=>add([ai(1)]),/STAFF_REQUIRED/);});
+    await as('authenticated',staff,async()=>{
+      await assert.rejects(()=>add([ai(1,{origin:'mens'})]),/INVALID_HOOKS/,'only AI proposals');
+      await assert.rejects(()=>add([ai(1,{photo:hash('c')})]),/INVALID_HOOKS/,'only photos of this piece');
+      await assert.rejects(()=>db.query('select public.add_ai_hooks($1,$2)',['44444444-4444-4444-8444-444444444444','[]']),/NOT_FOUND/);
+      assert.equal((await add([ai(1),ai(2,{photo:hash('b')})])).rows[0].n,2,'a photo only for checking counts too');
+      assert.equal((await add([ai(3)])).rows[0].n,0,'a second round adds nothing');
+    });
+    assert.equal(await count('garment_hooks'),2);
+    const row=(await db.query("select origin,part,position from public.garment_hooks where label='Knoop 1'")).rows[0];
+    assert.deepEqual(row,{origin:'ai',part:'knopen',position:1});
+    const after=(await db.query('select data,version,status from public.garments where id=$1',[id])).rows[0];
+    assert.deepEqual(after,before,'the piece itself, its version and sold status are untouched');
+    // Nikki's next save replaces them, as always.
+    await as('authenticated',staff,async()=>{await save(hooks(),1);});
+    assert.equal(await count('garment_hooks'),2);assert.equal((await db.query("select count(*) n from public.garment_hooks where label like 'Knoop%'")).rows[0].n,0);
+  }finally{await db.close();}
+});

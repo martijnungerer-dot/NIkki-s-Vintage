@@ -40,6 +40,8 @@ async function context(){
    assert.ok(auth);const name=u.pathname.split('/garment-photos/')[1];
    if(photos.has(name))return json({error:'Duplicate'},409);photos.set(name,req.postDataBuffer());return json({Key:name});
   }
+  // Haakjes in elk stuk: every piece here counts as having hooks, so no background round runs in this test.
+  if(u.pathname==='/rest/v1/garment_hooks'){assert.ok(auth);return json([...db.keys()].map(garment_id=>({garment_id})));}
   if(u.pathname==='/rest/v1/garment_private'){assert.ok(auth);const key=u.searchParams.get('id').replace('eq.','');return json(privateRows.has(key)?[{internal_images:privateRows.get(key).internal}]:[]);}
   if(u.pathname==='/rest/v1/rpc/save_garment_with_private'){
    assert.ok(auth);if(failSave){failSave=false;return json({error:'temporary'},503);}
@@ -66,7 +68,7 @@ const shop=()=>p.frames().find(f=>f.name()==='shop');const intake=()=>p.frames()
 assert.equal(await shop().locator('#track .slide').count(),0);
 assert.equal(await shop().locator('#ph').getAttribute('data-catalog-empty'),'true');
 assert.equal(await shop().locator('[data-act="prev-photo"]').isVisible(),false);
-await shop().locator('.shop').click();await shop().getByRole('menuitem',{name:'Beheer'}).click();await p.locator('#email').fill('nikki@example.test');await p.locator('#password').fill('test-password');await p.locator('#login [type=submit]').click();await p.locator('#new').waitFor({state:'visible'});await p.locator('#new').click();
+await shop().locator('.shop').click();await shop().getByRole('menuitem',{name:'Beheer'}).click();await p.locator('#email').fill('nikki@example.test');await p.locator('#password').fill('test-password');await p.locator('#login [type=submit]').click();await p.locator('#new').waitFor({state:'visible'});await p.evaluate(()=>window.NikkiApp.oldIntake());
 const png=await p.evaluate(()=>{const c=document.createElement('canvas');c.width=20;c.height=20;c.getContext('2d').fillRect(0,0,20,20);return c.toDataURL().split(',')[1];});
 // Exercise the real browser encoder with a JPEG containing synthetic EXIF metadata.
 const jpeg=Buffer.from(await p.evaluate(()=>{const c=document.createElement('canvas');c.width=20;c.height=20;return c.toDataURL('image/jpeg').split(',')[1];}),'base64');
@@ -173,7 +175,7 @@ releaseSoldResponse();
 await p.waitForFunction(()=>document.getElementById('status').textContent==='Als verkocht opgeslagen.');
 assert.equal(await p.locator('#items .piece .piece-status').innerText(),'Verkocht');assert.equal(await p.getByRole('button',{name:'Markeer verkocht'}).count(),0,'sold cannot be marked again or undone');
 assert.equal(await shop().locator('#track .slide').count(),0);
-await p.getByRole('button',{name:/^Bewerken/}).click();await p.waitForFunction(()=>!document.getElementById('intake').hidden);
+await p.evaluate(t=>{const li=[...document.querySelectorAll('#items li[data-id]')].find(l=>!t||l.textContent.includes(t));return window.NikkiApp.oldIntake(li.dataset.id);},'');await p.waitForFunction(()=>!document.getElementById('intake').hidden);
 // Once opened, changing text must not decode a saved image or read it as a data URL again.
 await p.evaluate(()=>{
  window.photoWork={decode:0,read:0};
@@ -188,7 +190,7 @@ await reloadCatalog(v);assert.equal(await v.frames().find(f=>f.name()==='shop').
  await vs.locator('.cart-note').filter({hasText:'inmiddels verkocht'}).waitFor();await vs.locator('#cart [data-act=close]').first().click().catch(()=>{});}
 // Photos "Alleen voor controle": Gemini sees them, the boutique never does, and editing keeps them.
 {
- await p.evaluate(()=>window.NikkiApp.openAccount());await p.locator('#new').click();
+ await p.evaluate(()=>window.NikkiApp.openAccount());await p.evaluate(()=>window.NikkiApp.oldIntake());
  const n=intake();await n.locator('#restart').click();
  const colours=['#111','#933','#393','#339','#990','#909','#099','#777','#abc','#cba','#bac','#cab','#acb','#bca','#321','#123','#456'];
  const files=[];for(const [i,colour] of colours.entries())files.push({name:'foto-'+i+'.png',mimeType:'image/png',buffer:Buffer.from(await p.evaluate(c=>{const k=document.createElement('canvas');k.width=20;k.height=20;const x=k.getContext('2d');x.fillStyle=c;x.fillRect(0,0,20,20);return k.toDataURL().split(',')[1];},colour),'base64')});
@@ -217,7 +219,7 @@ await reloadCatalog(v);assert.equal(await v.frames().find(f=>f.name()==='shop').
  assert.equal(await vs.locator('#title').textContent(),'Cape met controlefoto');assert.equal(await vs.locator('#track .slide').count(),1,'visitor sees only the boutique photo');
  // Editing loads the internal photo again, marked, and saving without a new analysis keeps it and the proposal.
  await p.evaluate(()=>window.NikkiApp.openAccount());
- await p.locator('#items li').filter({hasText:'Cape met controlefoto'}).getByRole('button',{name:'Bewerken'}).click();await p.waitForFunction(()=>!document.getElementById('intake').hidden);
+ await p.evaluate(t=>{const li=[...document.querySelectorAll('#items li[data-id]')].find(l=>!t||l.textContent.includes(t));return window.NikkiApp.oldIntake(li.dataset.id);},'Cape met controlefoto');await p.waitForFunction(()=>!document.getElementById('intake').hidden);
  const e=intake();await e.locator('#summary').waitFor();
  assert.equal(await e.locator('#thumbs [data-view]').count(),2);assert.equal(await e.locator('#thumbs .intern').count(),1);
  await e.locator('#talk [data-photos]').first().click();await e.locator('#thumbs [data-view]').nth(1).click();

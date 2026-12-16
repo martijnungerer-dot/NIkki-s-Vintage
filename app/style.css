@@ -92,10 +92,7 @@ ul { list-style: none; padding: 0; }
 #new .piece-price { color: var(--muted); }
 #new { height: 100%; }
 /* Haakjes-intake (proef, docs/haakjes-intake/): a quiet entrance beside the heading; the grid stays as designed. */
-#new-haakjes { min-height: 44px; padding: 8px 14px; border: 1px solid var(--chip-line); border-radius: 22px; background: transparent; font-size: 16px; white-space: nowrap; }
-#new-haakjes::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 8px; border-radius: 50%; background: var(--fg); vertical-align: 1px; }
 /* On the narrowest phones the heading keeps its one line: only the point remains (the name is in the label). */
-@media (max-width: 350px) { #new-haakjes { width: 44px; padding: 0; } #new-haakjes span { display: none; } #new-haakjes::before { margin: 0; } }
 .piece-error { overflow-wrap: anywhere; }
 
 /* Room so the temporary review pencil (app/admin/review.js) never covers the last row. */

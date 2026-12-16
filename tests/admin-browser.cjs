@@ -183,7 +183,7 @@ async function realNewsreader(p){
     // the overview names it and offers to keep the piece as a concept instead of a save button.
     const f=await fixture(390),p=f.page;try {
       await fill(p);await p.locator('#login [type=submit]').click();await p.locator('#items li.piece').waitFor();
-      await p.getByRole('button',{name:'Bewerken'}).click();await p.waitForFunction(()=>!document.getElementById('intake').hidden);
+      await p.evaluate(t=>{const li=[...document.querySelectorAll('#items li[data-id]')].find(l=>!t||l.textContent.includes(t));return window.NikkiApp.oldIntake(li.dataset.id);},'');await p.waitForFunction(()=>!document.getElementById('intake').hidden);
       const intake=p.frameLocator('#intake'),frame=p.frames().find(x=>x.name()==='intake');
       await intake.locator('#summary').waitFor();
       assert.equal(await intake.locator('#name').textContent(),'Stuk bewerken');
@@ -230,7 +230,7 @@ async function realNewsreader(p){
       assert.deepEqual(f.state.saved.p_data.details,['Leren bies']);assert.equal(f.state.saved.p_data.measurements[0],54);
       assert.deepEqual(await frame.evaluate(()=>JSON.parse(localStorage.getItem('gsf-learned')).bijzonderheden),['Leren bies'],'the own word is offered next time');
       // After saving, Nieuw stuk starts empty instead of showing the saved piece again.
-      await p.evaluate(()=>window.NikkiApp.openAccount());await p.locator('#new').click();
+      await p.evaluate(()=>window.NikkiApp.openAccount());await p.evaluate(()=>window.NikkiApp.oldIntake());
       assert.equal(await intake.locator('label.camera').isVisible(),true);assert.equal(await intake.locator('#thumbs [data-view]').count(),0);
       assert.equal(await intake.locator('#name').textContent(),'Nieuw stuk');
       // A photo can be removed again, also after the questions have started.
@@ -254,7 +254,7 @@ async function realNewsreader(p){
       await p.reload();await p.waitForFunction(()=>document.getElementById('status').textContent.includes('Collectie geladen.'));
       assert.equal(await p.locator('#manage').isVisible(),true,'back on Jouw collectie after refresh');
       assert.equal(await p.locator('#login').isVisible(),false,'still logged in');
-      await p.locator('#new').click();assert.equal(await p.locator('#intake').isVisible(),true);
+      await p.evaluate(()=>window.NikkiApp.oldIntake());assert.equal(await p.locator('#intake').isVisible(),true);
       await p.reload();await p.waitForFunction(()=>document.getElementById('status').textContent.includes('Collectie geladen.'));
       assert.equal(await p.locator('#manage').isVisible(),true,'an unsaved intake returns to Jouw collectie');
       await p.locator('[data-screen=shop]').first().click();
@@ -271,7 +271,7 @@ async function realNewsreader(p){
     const f=await fixture(390,blocked?{noIndexedDb:true}:{}),p=f.page;try {
       const intake=p.frameLocator('#intake'),frame=()=>p.frames().find(x=>x.name()==='intake');
       await fill(p);await p.locator('#login [type=submit]').click();await p.locator('#items li.piece').waitFor();
-      await p.locator('#new').click();
+      await p.evaluate(()=>window.NikkiApp.oldIntake());
       const png=c=>p.evaluate(colour=>{const k=document.createElement('canvas');k.width=20;k.height=20;const x=k.getContext('2d');x.fillStyle=colour;x.fillRect(0,0,20,20);return k.toDataURL().split(',')[1];},c);
       await intake.locator('#files').setInputFiles([{name:'a.png',mimeType:'image/png',buffer:Buffer.from(await png('#111'),'base64')},{name:'b.png',mimeType:'image/png',buffer:Buffer.from(await png('#933'),'base64')}]);
       await intake.getByRole('button',{name:'Zelf invullen'}).click();
@@ -295,7 +295,7 @@ async function realNewsreader(p){
       assert.equal(f.state.saved.p_data.title,'Half ingevulde cape');assert.equal(f.state.saved.p_data.images.length,2);
       await p.waitForTimeout(300);
       assert.equal(await frame().evaluate(()=>new Promise(r=>{const q=indexedDB.open('gsf-intake',1);q.onsuccess=()=>{const g=q.result.transaction('drafts').objectStore('drafts').get('current');g.onsuccess=()=>r(g.result===undefined);};})),true,'draft removed after saving');
-      await p.evaluate(()=>window.NikkiApp.openAccount());await p.locator('#new').click();
+      await p.evaluate(()=>window.NikkiApp.openAccount());await p.evaluate(()=>window.NikkiApp.oldIntake());
       await p.reload();await p.waitForFunction(()=>document.getElementById('status').textContent.includes('Collectie geladen.'));
       assert.equal(await p.locator('#manage').isVisible(),true,'no draft: back to Jouw collectie');
       assert.deepEqual(f.state.errors,[]);
@@ -306,7 +306,7 @@ async function realNewsreader(p){
     const f=await fixture(390),p=f.page;try {
       const intake=p.frameLocator('#intake'),frame=()=>p.frames().find(x=>x.name()==='intake');
       await fill(p);await p.locator('#login [type=submit]').click();await p.locator('#items li.piece').waitFor();
-      await p.locator('#new').click();
+      await p.evaluate(()=>window.NikkiApp.oldIntake());
       const png=await p.evaluate(()=>{const k=document.createElement('canvas');k.width=20;k.height=20;k.getContext('2d').fillRect(0,0,20,20);return k.toDataURL().split(',')[1];});
       await intake.locator('#files').setInputFiles([{name:'a.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')}]);
       await intake.getByRole('button',{name:'Laat Gemini kijken'}).click();await intake.locator('#question').waitFor();
@@ -347,7 +347,7 @@ async function realNewsreader(p){
     try {
       const intake=p.frameLocator('#intake');
       await fill(p);await p.locator('#login [type=submit]').click();await p.locator('#items li.piece').first().waitFor();
-      await p.locator('#new').click();
+      await p.evaluate(()=>window.NikkiApp.oldIntake());
       const png=await p.evaluate(()=>{const k=document.createElement('canvas');k.width=20;k.height=20;k.getContext('2d').fillRect(0,0,20,20);return k.toDataURL().split(',')[1];});
       await intake.locator('#files').setInputFiles([{name:'a.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')}]);
       await intake.getByRole('button',{name:'Zelf invullen'}).click();await intake.locator('#question').waitFor();

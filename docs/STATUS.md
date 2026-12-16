@@ -11,7 +11,10 @@ Korte logboekregels, nieuwste bovenaan. Alleen gecontroleerde feiten; plannen st
 
 ## Logboek
 
-### 15 december 2026 — haakjes in elk stuk (PR, niet gemerged of uitgerold)
+### 16 december 2026 — haakjes in elk stuk live
+- Na akkoord van Martijn: migratie `add_ai_hooks` uitgevoerd via `scripts/apply-migration.mjs` (functie bestaat; alleen ingelogde gebruikers mogen hem aanroepen, anoniem niet) en PR #90 gemerged. Live gecontroleerd: de knop Haakjes is weg en de nieuwe code staat in `views.js`. De ronde voor de 3 oude stukken start zodra Nikki Jouw collectie opent; nog niet gezien met een echte inlog.
+
+### 15 december 2026 — haakjes in elk stuk (PR #90)
 - Op verzoek van Martijn: Nieuw stuk opent het haakjesscherm, de knop Haakjes is weg, en een opgeslagen stuk opent met zijn bewaarde haakjes en gesprekken. Oude stukken krijgen in één ronde haakjes van de regisseur (Martijns keuze), via de nieuwe functie `add_ai_hooks` (migratie `20261216090000_add_ai_hooks.sql`, alleen toevoegend). Details: [haakjes-intake/README.md](haakjes-intake/README.md#haakjes-in-elk-stuk-15-december-2026).
 - Live gecontroleerd (alleen lezen): 3 stukken (2 in de boetiek, 1 verkocht), geen van drieën heeft haakjes.
 - Gecontroleerd lokaal (Node 22, niet 24): `npm run build`, `npm test` 156/156, volledige `npm run test:browser` inclusief `tests/haakjes-elk-stuk-browser.cjs`, `npm run check`. Echte Gemini en een echte inlog niet getest.

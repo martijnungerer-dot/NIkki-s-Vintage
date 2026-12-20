@@ -11,7 +11,9 @@ const base={soort:'jas',model:'test-regisseur',waarschuwingen:[],twijfel:[],soor
   haakjes:[{foto:1,x:0.5,y:0.2,naam:'Kraag',waarde:'Bont',categorie:'materiaal'}],fotos:[{nr:1,rol:'Voorkant'}]};
 const withChat={...base,twijfel:['bontsoort'],velden:{...base.velden,bontsoort:'Nerts',periode:'Jaren 60'},
   uit_gesprek:[{veld:'bontsoort',uitleg:'Gemini wees op korte, glanzende dekharen met dichte onderwol; dat past bij nerts.'},{veld:'periode',uitleg:'De brede sjaalkraag en het label passen bij de jaren 60.'}],
-  gesprek_kern:['Waarschijnlijk nerts: korte glanzende dekharen, dichte onderwol.','Sjaalkraag, typisch jaren 60.']};
+  gesprek_kern:['Waarschijnlijk nerts: korte glanzende dekharen, dichte onderwol.','Sjaalkraag, typisch jaren 60.'],
+  haakjes:[{foto:1,x:0.5,y:0.2,naam:'Kraag',waarde:'Nerts, sjaalkraag',categorie:'materiaal',uit_gesprek:'Gemini noemt het een sjaalkraag van nerts, herkenbaar aan de brede ronde vorm.',fragment:'Gemini: De kraag is een brede sjaalkraag van nerts.'}]};
+const talkFor=state=>body=>{state.talkBodies=(state.talkBodies||[]).concat([body]);return {antwoord:'Ik zie ook een sjaalkraag.',velden:{},model:'test-specialist'};};
 const link='https://gemini.google.com/share/0a1b2c3d4e5f';
 const chatText='Nikki: Wat voor bont is dit?\nGemini: Korte, glanzende dekharen en een dichte onderwol wijzen op nerts.';
 const coat=page=>page.evaluate(()=>{
@@ -73,6 +75,13 @@ async function sizes(h,label){
       assert.match(await h.locator('#chat .ai').first().textContent(),/^Uit je Gemini-gesprek: .*nerts/);
       await page.screenshot({path:`${out}/uitleg-${width}.png`});
       await h.locator('#done').click();
+      // The hook shows what the conversation said about that part, and the specialist gets that piece of it.
+      await h.locator('#hook-list .chip').first().click();
+      assert.equal(await h.locator('#h-gesprek').textContent(),'Uit je Gemini-gesprek: '+withChat.haakjes[0].uit_gesprek);
+      await page.screenshot({path:`${out}/haakje-${width}.png`});await sizes(h,'hook with conversation '+width);
+      state.talk=talkFor(state);await h.locator('#h-ask').click();await h.locator('#chat .ai').waitFor();
+      assert.equal(state.talkBodies.at(-1).gesprek,withChat.haakjes[0].fragment);
+      await h.locator('#done').click();
       // The editor shows the link and what was taken from it.
       await h.locator('#gesprek').click();
       assert.equal(await h.locator('#g-tekst').inputValue(),link);
@@ -98,6 +107,9 @@ async function sizes(h,label){
       assert.ok(saved.p_hooks.messages.filter(m=>m.topic==='bontsoort').every(m=>m.role==='ai'));
       assert.ok(!text.includes('dit is waarschijnlijk vos')&&!text.includes(link),'the full text and the link stay on this device');
       assert.deepEqual(saved.p_ai.gesprek,{bron:'geplakt',kern:2});
+      const kraag=saved.p_hooks.hooks.find(x=>x.label==='Kraag');
+      assert.deepEqual(saved.p_hooks.messages.filter(m=>m.hook===kraag.id&&m.body.startsWith('Uit je Gemini-gesprek: ')).map(m=>m.role),['ai'],'the sentence is saved once, as an AI message at the hook');
+      assert.ok(!text.includes(withChat.haakjes[0].fragment),'the piece of conversation stays on this device');
       assert.deepEqual(state.errors,[]);
     }finally{await f.browser.close();}
   }

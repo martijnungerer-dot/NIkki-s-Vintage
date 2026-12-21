@@ -223,7 +223,7 @@
     });
   }
   function renderThumbs() {
-    var box = $('thumbs'); box.textContent = '';
+    var box = $('thumbs'), tools = []; box.textContent = '';
     d.photos.forEach(function (p, i) {
       var active = p === current();
       var b = button('thumb', null, { 'data-photo': p.id, 'data-internal': String(!!p.internal), 'aria-pressed': String(active),
@@ -236,13 +236,15 @@
     if (d.photos.length < MAX_PHOTOS) {
       var more = button('more', null, { id: 'more', 'aria-label': 'Foto’s toevoegen', title: 'Foto’s toevoegen' }, function () { $('file').click(); });
       more.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
-      box.append(more);
+      tools.push(more);
     }
     // Nikki's eigen gesprek met Gemini over dit stuk: een deellink of de tekst (docs/haakjes-intake/GEMINI-GESPREK.md).
     var talk = button('more', null, { id: 'gesprek', 'data-has': String(!!d.gesprek), 'aria-pressed': String(!!(ui.open && ui.open.gesprek)),
       'aria-label': d.gesprek ? 'Gesprek met Gemini bekijken' : 'Gesprek met Gemini toevoegen', title: 'Gesprek met Gemini' }, function () { openChat(); });
     talk.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="' + (d.gesprek ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>';
-    box.append(talk);
+    tools.push(talk);
+    // Toevoegen en het Gemini-gesprek staan vooraan: bij veel foto's vallen ze anders buiten beeld (Martijn, 21 december 2026).
+    tools.reverse().forEach(function (t) { box.prepend(t); });
   }
   function renderNote() {
     var note = $('note'); note.textContent = ''; delete note.dataset.kind;
@@ -304,28 +306,32 @@
     input.value = value || ''; var send = el('button', 'btn', 'Stuur', { id: 'send' }); send.type = 'submit'; send.disabled = ui.talking;
     row.append(input, send); return row;
   }
+  // Het kaartje van een haakje (Martijn, 21 december 2026): zoals een zwevend kaartje in Google Maps.
+  // Enter stuurt een vraag, klik ernaast of Esc sluit en bewaart, de prullenbak verwijdert het haakje.
   function hookEditor(hook) {
     var form = el('form', 'edit', null, { id: 'hook-edit', novalidate: '' });
-    var row = el('div', 'row'), naam = el('input', 'short', null, { id: 'h-naam', type: 'text', maxlength: '60', placeholder: 'Naam', 'aria-label': 'Naam van het haakje', autocomplete: 'off' }),
-      waarde = el('input', null, null, { id: 'h-waarde', type: 'text', maxlength: '200', placeholder: 'Wat is het?', 'aria-label': 'Wat is het?', autocomplete: 'off' });
+    var row = el('div', 'row'), naam = el('input', 'short', null, { id: 'h-naam', type: 'text', maxlength: '60', placeholder: 'Naam', 'aria-label': 'Naam van het haakje', autocomplete: 'off', enterkeyhint: 'done' }),
+      waarde = el('input', null, null, { id: 'h-waarde', type: 'text', maxlength: '200', placeholder: 'Wat is het?', 'aria-label': 'Wat is het?', autocomplete: 'off', enterkeyhint: 'done' });
     naam.value = hook.naam; waarde.value = hook.waarde;
     var changed = function () { H.edit(d, hook.id, { naam: naam.value, waarde: waarde.value }); keep(); renderStage(); };
     naam.addEventListener('input', changed); waarde.addEventListener('input', changed);
-    row.append(naam, waarde); form.append(row);
+    [naam, waarde].forEach(function (input) { input.addEventListener('keydown', function (event) { if (event.key === 'Enter') { event.preventDefault(); close(); } }); });
+    var del = button('ic', null, { id: 'h-del', 'aria-label': 'Haakje verwijderen', title: 'Haakje verwijderen' }, function () { H.remove(d, hook.id); ui.open = null; keep(); renderAll(); });
+    del.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>';
+    row.append(naam, waarde, del); form.append(row);
     if (hook.gesprek && hook.gesprek.uitleg) form.append(el('p', 'finding', 'Uit je Gemini-gesprek: ' + hook.gesprek.uitleg, { id: 'h-gesprek' }));
     if (hook.bevinding) form.append(el('p', 'finding', hook.bevinding));
-    form.append(chat(hook.berichten), sayRow('Vraag of vertel iets…'));
-    var tools = el('div', 'row end');
-    tools.append(button('btn', 'Weg', { id: 'h-del', 'aria-label': 'Haakje verwijderen' }, function () { H.remove(d, hook.id); ui.open = null; keep(); renderAll(); }));
-    // De specialist kijkt pas als Nikki erom vraagt.
-    if (!hook.berichten.length) { var ask = button('btn', 'Wat zie je?', { id: 'h-ask' }, function () { converse('hook', hook.id, ''); }); ask.disabled = ui.talking; tools.append(ask); }
-    tools.append(el('span', 'spacer'), button('btn main', 'Klaar', { id: 'done' }, close));
-    form.append(tools);
+    form.append(chat(hook.berichten));
+    var say = el('input', null, null, { id: 'say', type: 'text', placeholder: 'Vraag of vertel iets…', 'aria-label': 'Vraag of vertel iets', autocomplete: 'off', enterkeyhint: 'send' });
+    say.disabled = ui.talking; form.append(say);
+    // De specialist kijkt pas als Nikki erom vraagt (bij een nieuw haakje gebeurt dat vanzelf).
+    if (!hook.berichten.length && !ui.talking) { var tools = el('div', 'row'); tools.append(button('btn', 'Wat zie je?', { id: 'h-ask' }, function () { converse('hook', hook.id, ''); })); form.append(tools); }
     form.addEventListener('submit', function (event) {
-      event.preventDefault(); var say = $('say'), text = say.value.trim();
+      event.preventDefault(); var text = say.value.trim();
       if (!text) { close(); return; }
       say.value = ''; converse('hook', hook.id, text);
     });
+    say.addEventListener('keydown', function (event) { if (event.key === 'Enter') { event.preventDefault(); form.requestSubmit(); } });
     return form;
   }
   function fieldEditor(def) {
@@ -536,12 +542,19 @@
     var rect = $('stage').getBoundingClientRect(), px = event.clientX - rect.left, py = event.clientY - rect.top, g = geometry();
     var id = L.hit(L.dots(H.onPhoto(d, photo.id), g.box), px, py, 22);
     if (id) { openHook(id); return; }
+    if (ui.open && ui.open.hook) { close(); return; }
     var at = L.toPhoto(px, py, g.box); if (!at) return;
     H.tidy(d);
     var hook = H.add(d, { photo: photo.id, x: at.x, y: at.y });
     if (!hook) { ui.error = 'Een stuk heeft hoogstens ' + H.MAX_HOOKS + ' haakjes.'; renderNote(); return; }
     openHook(hook.id, true);
   });
+  document.addEventListener('click', function (event) {
+    if (!ui.open || !ui.open.hook || $('stage').contains(event.target) || !event.target.isConnected) return;
+    if (event.target.closest && event.target.closest('#hook-list')) return;
+    close();
+  });
+  document.addEventListener('keydown', function (event) { if (event.key === 'Escape' && ui.open) close(); });
   $('pick').addEventListener('click', function () { $('file').click(); });
   $('file').addEventListener('change', function () { var list = Array.prototype.slice.call($('file').files); $('file').value = ''; addFiles(list); });
   $('discard').addEventListener('click', function () {

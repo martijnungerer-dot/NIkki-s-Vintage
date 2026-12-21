@@ -116,6 +116,7 @@ svg { display: block; }
   border-radius: 14px; box-shadow: 0 6px 24px rgba(46, 36, 32, .22); }
 .pop .edit { border-color: var(--chip-line); }
 .pop .chat { max-height: none; }
+.pop .row .ic { margin: 0 -6px 0 -4px; }
 .ghost { pointer-events: none; }
 .ghost::before { background: var(--fg); opacity: .6; }
 .stage[data-drag=true] { cursor: grabbing; }

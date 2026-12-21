@@ -111,6 +111,15 @@ svg { display: block; }
 .pill[aria-pressed=true] { background: var(--chip-on); border-color: var(--fg); border-style: solid; }
 .pills h2 { flex: 0 0 100%; margin: 0; font-size: 16px; font-weight: 400; color: var(--muted); }
 
+/* Het open haakje: een kaart bij het punt, over de foto heen. Scrollt zelf als het gesprek lang wordt. */
+.pop { position: absolute; z-index: 3; width: min(360px, calc(100% - 16px)); max-height: calc(100% - 16px); overflow-y: auto; cursor: auto;
+  border-radius: 14px; box-shadow: 0 6px 24px rgba(46, 36, 32, .22); }
+.pop .edit { border-color: var(--chip-line); }
+.pop .chat { max-height: none; }
+.ghost { pointer-events: none; }
+.ghost::before { background: var(--fg); opacity: .6; }
+.stage[data-drag=true] { cursor: grabbing; }
+
 @media (min-width: 700px) {
   .stage { height: clamp(360px, 62vh, 820px); background: transparent; overflow: visible; }
   .stage img { border-radius: 12px; }

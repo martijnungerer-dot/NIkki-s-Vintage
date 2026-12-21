@@ -306,19 +306,17 @@
     input.value = value || ''; var send = el('button', 'btn', 'Stuur', { id: 'send' }); send.type = 'submit'; send.disabled = ui.talking;
     row.append(input, send); return row;
   }
-  // Het kaartje van een haakje (Martijn, 21 december 2026): zoals een zwevend kaartje in Google Maps.
-  // Enter stuurt een vraag, klik ernaast of Esc sluit en bewaart, de prullenbak verwijdert het haakje.
+  // Het paneel van een haakje (Martijn, 21 december 2026): zoals de info in Google Foto's. Enter stuurt een vraag,
+  // het kruisje, klik ernaast of Esc sluit en bewaart, verwijderen staat in het menu met drie puntjes.
   function hookEditor(hook) {
     var form = el('form', 'edit', null, { id: 'hook-edit', novalidate: '' });
     var row = el('div', 'row'), naam = el('input', 'short', null, { id: 'h-naam', type: 'text', maxlength: '60', placeholder: 'Naam', 'aria-label': 'Naam van het haakje', autocomplete: 'off', enterkeyhint: 'done' }),
       waarde = el('input', null, null, { id: 'h-waarde', type: 'text', maxlength: '200', placeholder: 'Wat is het?', 'aria-label': 'Wat is het?', autocomplete: 'off', enterkeyhint: 'done' });
     naam.value = hook.naam; waarde.value = hook.waarde;
-    var changed = function () { H.edit(d, hook.id, { naam: naam.value, waarde: waarde.value }); keep(); renderStage(); };
+    var changed = function () { H.edit(d, hook.id, { naam: naam.value, waarde: waarde.value }); keep(); renderStage(); var t = $('h-titel'); if (t) t.textContent = naam.value || 'Nieuw haakje'; };
     naam.addEventListener('input', changed); waarde.addEventListener('input', changed);
     [naam, waarde].forEach(function (input) { input.addEventListener('keydown', function (event) { if (event.key === 'Enter') { event.preventDefault(); close(); } }); });
-    var del = button('ic', null, { id: 'h-del', 'aria-label': 'Haakje verwijderen', title: 'Haakje verwijderen' }, function () { H.remove(d, hook.id); ui.open = null; keep(); renderAll(); });
-    del.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>';
-    row.append(naam, waarde, del); form.append(row);
+    row.append(naam, waarde); form.append(row);
     if (hook.gesprek && hook.gesprek.uitleg) form.append(el('p', 'finding', 'Uit je Gemini-gesprek: ' + hook.gesprek.uitleg, { id: 'h-gesprek' }));
     if (hook.bevinding) form.append(el('p', 'finding', hook.bevinding));
     form.append(chat(hook.berichten));
@@ -447,25 +445,25 @@
     form.addEventListener('submit', function (event) { event.preventDefault(); close(); });
     return form;
   }
-  // De kaart van een open haakje staat naast zijn punt: op een breed scherm aan de kant met de meeste ruimte,
-  // op een telefoon onder het punt (of erboven als het punt laag zit). Altijd binnen het podium.
-  function placePop(hook) {
-    var pop = $('pop'), g = geometry(), p = L.toStage(hook.x, hook.y, g.box), w = pop.offsetWidth, h = pop.offsetHeight, m = 8, left, top;
-    if (g.w - 2 * m >= w * 2 || g.mode === 'zij') {
-      left = p.x < g.w / 2 ? p.x + 28 : p.x - 28 - w;
-      top = p.y - 40;
-    } else {
-      left = (g.w - w) / 2;
-      top = p.y < g.h / 2 ? p.y + 28 : p.y - 28 - h;
-    }
-    pop.style.left = Math.round(Math.max(m, Math.min(left, g.w - w - m))) + 'px';
-    pop.style.top = Math.round(Math.max(m, Math.min(top, g.h - h - m))) + 'px';
-  }
   function renderBar() {
     var bar = $('bar'), pop = $('pop'), photo = current(); bar.textContent = ''; pop.textContent = ''; pop.hidden = true; if (!photo) return;
     var hook = ui.open && ui.open.hook && H.find(d, ui.open.hook), def = ui.open && ui.open.field && F.BY[ui.open.field];
     if (hook && hook.photo !== photo.id) { ui.open = null; hook = null; }
-    if (hook) { pop.append(hookEditor(hook)); pop.hidden = false; placePop(hook); }
+    $('app').dataset.paneel = String(!!hook);
+    if (hook) {
+      var head = el('div', 'head'), more = button('ic', null, { id: 'h-more', 'aria-label': 'Meer', 'aria-haspopup': 'menu', 'aria-expanded': String(!!ui.menu) }, function () { ui.menu = !ui.menu; renderBar(); }),
+        shut = button('ic', null, { id: 'h-close', 'aria-label': 'Sluiten' }, close);
+      more.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>';
+      shut.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+      head.append(el('h2', null, hook.naam || 'Nieuw haakje', { id: 'h-titel' }), more, shut);
+      pop.append(el('div', 'grip', null, { 'aria-hidden': 'true' }), head);
+      if (ui.menu) {
+        var menu = el('div', 'menu', null, { role: 'menu' });
+        menu.append(button(null, 'Haakje verwijderen', { id: 'h-del', role: 'menuitem' }, function () { H.remove(d, hook.id); ui.open = null; ui.menu = false; keep(); renderAll(); }));
+        pop.append(menu);
+      }
+      pop.append(hookEditor(hook)); pop.hidden = false;
+    }
     else if (def) { bar.append(fieldEditor(def)); return; }
     if (ui.open && ui.open.photo) { bar.append(photoEditor(photo)); return; }
     if (ui.open && ui.open.gesprek) { bar.append(chatEditor()); return; }
@@ -484,7 +482,7 @@
   // ---- Bediening ----
   function openHook(id, isNew) {
     if (ui.busy) return;
-    H.tidy(d, id); ui.open = { hook: id }; ui.gezet = ''; ui.talkError = ''; renderAll();
+    H.tidy(d, id); ui.open = { hook: id }; ui.menu = false; ui.gezet = ''; ui.talkError = ''; renderAll();
     // Een nieuw haakje van Nikki: de specialist kijkt meteen wat het is en stelt een naam voor (Martijn, 21 december 2026).
     if (isNew) { if (!ui.talking) converse('hook', id, ''); var input = $('h-naam'); if (input) input.focus({ preventScroll: true }); }
   }
@@ -500,7 +498,7 @@
     H.tidy(d); ui.chatError = ''; ui.open = ui.open && ui.open.gesprek ? null : { gesprek: true }; renderAll();
     var area = $('g-tekst'); if (area && !area.value) area.focus({ preventScroll: true });
   }
-  function close() { H.tidy(d); ui.open = null; ui.gezet = ''; ui.talkError = ''; keep(); renderAll(); }
+  function close() { H.tidy(d); ui.open = null; ui.menu = false; ui.gezet = ''; ui.talkError = ''; keep(); renderAll(); }
   // Slepen met de muis of pen: een nieuw punt waar je loslaat, of een bestaand punt verplaatsen. Op een telefoon
   // blijft vegen over de foto scrollen; daar zet een tik het punt.
   var drag = null, dragged = false;
@@ -516,7 +514,7 @@
     if (!drag.moving) { drag.moving = true; $('stage').dataset.drag = 'true'; try { $('stage').setPointerCapture(drag.pointer); } catch (e) {} }
     var g = geometry(), at = L.toPhoto(Math.max(g.box.x, Math.min(px, g.box.x + g.box.w)), Math.max(g.box.y, Math.min(py, g.box.y + g.box.h)), g.box);
     if (!at) return;
-    if (drag.id) { var hook = H.find(d, drag.id); if (hook) { hook.x = at.x; hook.y = at.y; renderStage(); if (!$('pop').hidden) placePop(hook); } }
+    if (drag.id) { var hook = H.find(d, drag.id); if (hook) { hook.x = at.x; hook.y = at.y; renderStage(); } }
     else { var p = L.toStage(at.x, at.y, g.box), ghost = $('ghost'); ghost.hidden = false; ghost.style.left = p.x + 'px'; ghost.style.top = p.y + 'px'; drag.at = at; }
   });
   function endDrag(event) {
@@ -577,7 +575,7 @@
       .finally(function () { if (gen !== generation) return; ui.busy = false; ui.note = ''; renderAll(); });
   }
   $('save').addEventListener('click', save);
-  var reflow = function () { if (!d.photos.length) return; renderStage(); var hook = ui.open && ui.open.hook && H.find(d, ui.open.hook); if (hook && !$('pop').hidden) placePop(hook); };
+  var reflow = function () { if (!d.photos.length) return; renderStage(); };
   if (window.ResizeObserver) new ResizeObserver(reflow).observe($('stage'));
   else window.addEventListener('resize', function () { if (d.photos.length) renderStage(); });
 

@@ -140,8 +140,10 @@
   function cropOf(hook) {
     var photo = d.photos.filter(function (p) { return p.id === hook.photo; })[0]; if (!photo) return Promise.resolve(null);
     var c = L.crop(hook.x, hook.y, photo.w, photo.h, 0.4);
+    // Getekend raampje: precies dat stuk, met een randje erom.
+    if (hook.vak) { var pad = 0.04, vx = Math.max(0, hook.vak.x - pad), vy = Math.max(0, hook.vak.y - pad); c = { x: Math.round(vx * photo.w), y: Math.round(vy * photo.h), w: Math.max(1, Math.round(Math.min(1 - vx, hook.vak.w + 2 * pad) * photo.w)), h: Math.max(1, Math.round(Math.min(1 - vy, hook.vak.h + 2 * pad) * photo.h)) }; }
     return createImageBitmap(files.get(photo.id), c.x, c.y, c.w, c.h).then(function (bitmap) {
-      var scale = Math.min(1, 768 / c.w), canvas = document.createElement('canvas');
+      var scale = Math.min(1, 768 / Math.max(c.w, c.h)), canvas = document.createElement('canvas');
       canvas.width = Math.max(1, Math.round(c.w * scale)); canvas.height = Math.max(1, Math.round(c.h * scale));
       canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height); bitmap.close();
       return new Promise(function (resolve) { canvas.toBlob(resolve, 'image/jpeg', 0.85); });
@@ -306,8 +308,8 @@
     input.value = value || ''; var send = el('button', 'btn', 'Stuur', { id: 'send' }); send.type = 'submit'; send.disabled = ui.talking;
     row.append(input, send); return row;
   }
-  // Het paneel van een haakje (Martijn, 21 december 2026): zoals de info in Google Foto's. Enter stuurt een vraag,
-  // het kruisje, klik ernaast of Esc sluit en bewaart, verwijderen staat in het menu met drie puntjes.
+  // Het kaartje van een haakje (Martijn, 21 december 2026): zoals een zwevend kaartje in Google Maps.
+  // Enter stuurt een vraag, klik ernaast of Esc sluit en bewaart, de prullenbak verwijdert het haakje.
   function hookEditor(hook) {
     var form = el('form', 'edit', null, { id: 'hook-edit', novalidate: '' });
     var row = el('div', 'row'), naam = el('input', 'short', null, { id: 'h-naam', type: 'text', maxlength: '60', placeholder: 'Naam', 'aria-label': 'Naam van het haakje', autocomplete: 'off', enterkeyhint: 'done' }),
@@ -316,6 +318,11 @@
     var changed = function () { H.edit(d, hook.id, { naam: naam.value, waarde: waarde.value }); keep(); renderStage(); var t = $('h-titel'); if (t) t.textContent = naam.value || 'Nieuw haakje'; };
     naam.addEventListener('input', changed); waarde.addEventListener('input', changed);
     [naam, waarde].forEach(function (input) { input.addEventListener('keydown', function (event) { if (event.key === 'Enter') { event.preventDefault(); close(); } }); });
+    var del = button('ic', null, { id: 'h-del', 'aria-label': 'Haakje verwijderen', title: 'Haakje verwijderen' }, function () { H.remove(d, hook.id); ui.open = null; keep(); renderAll(); });
+    del.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>';
+    var shut = button('ic', null, { id: 'h-close', 'aria-label': 'Sluiten', title: 'Sluiten' }, close);
+    shut.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+    var head = el('div', 'head'); head.append(el('h2', null, hook.naam || 'Nieuw haakje', { id: 'h-titel' }), del, shut); form.append(head);
     row.append(naam, waarde); form.append(row);
     if (hook.gesprek && hook.gesprek.uitleg) form.append(el('p', 'finding', 'Uit je Gemini-gesprek: ' + hook.gesprek.uitleg, { id: 'h-gesprek' }));
     if (hook.bevinding) form.append(el('p', 'finding', hook.bevinding));
@@ -445,25 +452,25 @@
     form.addEventListener('submit', function (event) { event.preventDefault(); close(); });
     return form;
   }
+  // De kaart van een open haakje staat naast zijn punt: op een breed scherm aan de kant met de meeste ruimte,
+  // op een telefoon onder het punt (of erboven als het punt laag zit). Altijd binnen het podium.
+  function placePop(hook) {
+    var pop = $('pop'), g = geometry(), p = L.toStage(hook.x, hook.y, g.box), w = pop.offsetWidth, h = pop.offsetHeight, m = 8, left, top;
+    if (g.w - 2 * m >= w * 2 || g.mode === 'zij') {
+      left = p.x < g.w / 2 ? p.x + 28 : p.x - 28 - w;
+      top = p.y - 40;
+    } else {
+      left = (g.w - w) / 2;
+      top = p.y < g.h / 2 ? p.y + 28 : p.y - 28 - h;
+    }
+    pop.style.left = Math.round(Math.max(m, Math.min(left, g.w - w - m))) + 'px';
+    pop.style.top = Math.round(Math.max(m, Math.min(top, g.h - h - m))) + 'px';
+  }
   function renderBar() {
     var bar = $('bar'), pop = $('pop'), photo = current(); bar.textContent = ''; pop.textContent = ''; pop.hidden = true; if (!photo) return;
     var hook = ui.open && ui.open.hook && H.find(d, ui.open.hook), def = ui.open && ui.open.field && F.BY[ui.open.field];
     if (hook && hook.photo !== photo.id) { ui.open = null; hook = null; }
-    $('app').dataset.paneel = String(!!hook);
-    if (hook) {
-      var head = el('div', 'head'), more = button('ic', null, { id: 'h-more', 'aria-label': 'Meer', 'aria-haspopup': 'menu', 'aria-expanded': String(!!ui.menu) }, function () { ui.menu = !ui.menu; renderBar(); }),
-        shut = button('ic', null, { id: 'h-close', 'aria-label': 'Sluiten' }, close);
-      more.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>';
-      shut.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
-      head.append(el('h2', null, hook.naam || 'Nieuw haakje', { id: 'h-titel' }), more, shut);
-      pop.append(el('div', 'grip', null, { 'aria-hidden': 'true' }), head);
-      if (ui.menu) {
-        var menu = el('div', 'menu', null, { role: 'menu' });
-        menu.append(button(null, 'Haakje verwijderen', { id: 'h-del', role: 'menuitem' }, function () { H.remove(d, hook.id); ui.open = null; ui.menu = false; keep(); renderAll(); }));
-        pop.append(menu);
-      }
-      pop.append(hookEditor(hook)); pop.hidden = false;
-    }
+    if (hook) { pop.append(hookEditor(hook)); pop.hidden = false; placePop(hook); }
     else if (def) { bar.append(fieldEditor(def)); return; }
     if (ui.open && ui.open.photo) { bar.append(photoEditor(photo)); return; }
     if (ui.open && ui.open.gesprek) { bar.append(chatEditor()); return; }
@@ -482,7 +489,7 @@
   // ---- Bediening ----
   function openHook(id, isNew) {
     if (ui.busy) return;
-    H.tidy(d, id); ui.open = { hook: id }; ui.menu = false; ui.gezet = ''; ui.talkError = ''; renderAll();
+    H.tidy(d, id); ui.open = { hook: id }; ui.gezet = ''; ui.talkError = ''; renderAll();
     // Een nieuw haakje van Nikki: de specialist kijkt meteen wat het is en stelt een naam voor (Martijn, 21 december 2026).
     if (isNew) { if (!ui.talking) converse('hook', id, ''); var input = $('h-naam'); if (input) input.focus({ preventScroll: true }); }
   }
@@ -498,7 +505,7 @@
     H.tidy(d); ui.chatError = ''; ui.open = ui.open && ui.open.gesprek ? null : { gesprek: true }; renderAll();
     var area = $('g-tekst'); if (area && !area.value) area.focus({ preventScroll: true });
   }
-  function close() { H.tidy(d); ui.open = null; ui.menu = false; ui.gezet = ''; ui.talkError = ''; keep(); renderAll(); }
+  function close() { H.tidy(d); ui.open = null; ui.gezet = ''; ui.talkError = ''; keep(); renderAll(); }
   // Slepen met de muis of pen: een nieuw punt waar je loslaat, of een bestaand punt verplaatsen. Op een telefoon
   // blijft vegen over de foto scrollen; daar zet een tik het punt.
   var drag = null, dragged = false;
@@ -514,12 +521,19 @@
     if (!drag.moving) { drag.moving = true; $('stage').dataset.drag = 'true'; try { $('stage').setPointerCapture(drag.pointer); } catch (e) {} }
     var g = geometry(), at = L.toPhoto(Math.max(g.box.x, Math.min(px, g.box.x + g.box.w)), Math.max(g.box.y, Math.min(py, g.box.y + g.box.h)), g.box);
     if (!at) return;
-    if (drag.id) { var hook = H.find(d, drag.id); if (hook) { hook.x = at.x; hook.y = at.y; renderStage(); } }
-    else { var p = L.toStage(at.x, at.y, g.box), ghost = $('ghost'); ghost.hidden = false; ghost.style.left = p.x + 'px'; ghost.style.top = p.y + 'px'; drag.at = at; }
+    if (drag.id) { var hook = H.find(d, drag.id); if (hook) { hook.x = at.x; hook.y = at.y; renderStage(); if (!$('pop').hidden) placePop(hook); } }
+    else {
+      // Een sleepraampje over een onderdeel: het bolletje komt in het midden, het raampje is wat de specialist bekijkt.
+      var a = L.toPhoto(Math.max(g.box.x, Math.min(drag.x, g.box.x + g.box.w)), Math.max(g.box.y, Math.min(drag.y, g.box.y + g.box.h)), g.box);
+      var x0 = Math.min(a.x, at.x), y0 = Math.min(a.y, at.y), x1 = Math.max(a.x, at.x), y1 = Math.max(a.y, at.y);
+      var p0 = L.toStage(x0, y0, g.box), p1 = L.toStage(x1, y1, g.box), lasso = $('lasso');
+      lasso.hidden = false; lasso.style.left = p0.x + 'px'; lasso.style.top = p0.y + 'px'; lasso.style.width = (p1.x - p0.x) + 'px'; lasso.style.height = (p1.y - p0.y) + 'px';
+      drag.at = { x: L.round4((x0 + x1) / 2), y: L.round4((y0 + y1) / 2) }; drag.vak = { x: L.round4(x0), y: L.round4(y0), w: L.round4(x1 - x0), h: L.round4(y1 - y0) };
+    }
   });
   function endDrag(event) {
     if (!drag || (event && event.pointerId !== drag.pointer)) return;
-    var was = drag; drag = null; $('ghost').hidden = true; delete $('stage').dataset.drag;
+    var was = drag; drag = null; $('lasso').hidden = true; delete $('stage').dataset.drag;
     if (!was.moving) return;
     dragged = true; setTimeout(function () { dragged = false; }, 0);
     var photo = current(); if (!photo) return;
@@ -528,6 +542,7 @@
     H.tidy(d);
     var hook = H.add(d, { photo: photo.id, x: was.at.x, y: was.at.y });
     if (!hook) { ui.error = 'Een stuk heeft hoogstens ' + H.MAX_HOOKS + ' haakjes.'; renderNote(); return; }
+    if (was.vak && was.vak.w > 0.01 && was.vak.h > 0.01) hook.vak = was.vak;
     openHook(hook.id, true);
   }
   // Een tik in de kaart van het haakje is geen tik op de foto (ook niet als de kaart intussen opnieuw is getekend).
@@ -575,7 +590,7 @@
       .finally(function () { if (gen !== generation) return; ui.busy = false; ui.note = ''; renderAll(); });
   }
   $('save').addEventListener('click', save);
-  var reflow = function () { if (!d.photos.length) return; renderStage(); };
+  var reflow = function () { if (!d.photos.length) return; renderStage(); var hook = ui.open && ui.open.hook && H.find(d, ui.open.hook); if (hook && !$('pop').hidden) placePop(hook); };
   if (window.ResizeObserver) new ResizeObserver(reflow).observe($('stage'));
   else window.addEventListener('resize', function () { if (d.photos.length) renderStage(); });
 

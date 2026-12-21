@@ -111,29 +111,14 @@ svg { display: block; }
 .pill[aria-pressed=true] { background: var(--chip-on); border-color: var(--fg); border-style: solid; }
 .pills h2 { flex: 0 0 100%; margin: 0; font-size: 16px; font-weight: 400; color: var(--muted); }
 
-/* Het open haakje (Martijn, 21 december 2026): een paneel zoals de info in Google Foto's. Op een telefoon een vel
-   van onderen, op een breed scherm een paneel rechts; de foto schuift dan opzij zodat de punten in beeld blijven. */
-.pop { position: fixed; z-index: 5; left: 0; right: 0; bottom: 0; max-height: 62vh; overflow-y: auto; cursor: auto;
-  background: var(--bg); border-top: 1px solid var(--chip-line); border-radius: 16px 16px 0 0; box-shadow: 0 -8px 28px rgba(46, 36, 32, .18);
-  padding: 0 12px calc(12px + env(safe-area-inset-bottom, 0px)); animation: vel 180ms ease-out; }
-@keyframes vel { from { transform: translateY(24px); opacity: 0; } }
-.pop .grip { width: 40px; height: 4px; margin: 8px auto 2px; border-radius: 2px; background: var(--chip-line); }
-.pop .head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 4px; min-height: 52px; background: var(--bg); }
-.pop .head h2 { flex: 1; min-width: 0; margin: 0; font-size: 20px; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pop .edit { border: 0; padding: 0; background: transparent; }
+/* Het open haakje: een kaart bij het punt, over de foto heen. Scrollt zelf als het gesprek lang wordt. */
+.pop { position: absolute; z-index: 3; width: min(360px, calc(100% - 16px)); max-height: calc(100% - 16px); overflow-y: auto; cursor: auto;
+  border-radius: 14px; box-shadow: 0 6px 24px rgba(46, 36, 32, .22); }
+.pop .edit { border-color: var(--chip-line); }
 .pop .chat { max-height: none; }
-.menu { position: absolute; right: 48px; top: 48px; z-index: 2; min-width: 200px; padding: 4px; border: 1px solid var(--chip-line); border-radius: 12px; background: var(--bg); box-shadow: 0 6px 20px rgba(46, 36, 32, .18); }
-.menu button { display: block; width: 100%; min-height: 44px; padding: 8px 12px; border: 0; border-radius: 8px; background: transparent; text-align: left; color: var(--need); }
-.menu button:hover { background: var(--chip); }
-@media (prefers-reduced-motion: reduce) { .pop { animation: none; } }
-@media (min-width: 700px) {
-  .pop { left: auto; top: 61px; width: 380px; max-height: none; border-top: 0; border-left: 1px solid var(--chip-line); border-radius: 0; box-shadow: -8px 0 28px rgba(46, 36, 32, .12); animation-name: paneel; }
-  @keyframes paneel { from { transform: translateX(24px); opacity: 0; } }
-  .pop .grip { display: none; }
-  .app[data-paneel=true] .work { margin-right: 380px; }
-}
-.ghost { pointer-events: none; }
-.ghost::before { background: var(--fg); opacity: .6; }
+.lasso { position: absolute; pointer-events: none; border: 2px dashed #fff; border-radius: 6px; background: rgba(46, 36, 32, .15); box-shadow: 0 0 0 1px rgba(46, 36, 32, .6); }
+.pop .head { display: flex; align-items: center; gap: 2px; margin: -4px -6px 0 0; }
+.pop .head h2 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 18px; font-weight: 500; }
 .stage[data-drag=true] { cursor: grabbing; }
 
 @media (min-width: 700px) {
